@@ -35,6 +35,7 @@ CORS(
         r"/command": {"origins": [ORIGIN]},
         r"/response": {"origins": [ORIGIN]},
         r"/status": {"origins": [ORIGIN]},
+        r"/repositories/check": {"origins": [ORIGIN]},
     },
     allow_headers=["Authorization", "Content-Type"],
 )
