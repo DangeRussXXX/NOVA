@@ -13,7 +13,7 @@ import serial
 COMMAND_URL = "https://amomii-server.onrender.com/command"
 RESPONSE_URL = "https://amomii-server.onrender.com/response"
 HEARTBEAT_URL = "https://amomii-server.onrender.com/relay/heartbeat"
-SERIAL_PORT = "COM9"
+SERIAL_PORT = os.getenv("NOVA_SERIAL_PORT", "COM9")
 BAUD_RATE = 9600
 RELAY_TOKEN = os.environ.get("NOVA_RELAY_TOKEN", "").strip()
 
