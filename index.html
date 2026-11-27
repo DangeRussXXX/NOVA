@@ -4607,7 +4607,7 @@ window.addEventListener('load',function(){
  add('NOVA BROWSER','nova','browser');divider();
  const updates=document.createElement('div');
  updates.className='novaRightPanel';
- updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaRepoRows"></div><small>Local snapshot only — GitHub updates are not checked in Stage 1.</small></div>';
+ updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaRepoRows"></div><small>Fetch only — no files are installed. Remote results are from the last requested check.</small></div>';
  makeFloat('updates',updates,'NOVA UPDATE MANAGER');
  add('UPDATE MANAGER','nova','updates');
  const refreshRepos=async()=>{
@@ -4623,15 +4623,33 @@ window.addEventListener('load',function(){
      if(!snapshot){message.textContent='No recent repository telemetry. Check cloud and relay deployment.';return;}
      const age=Math.max(0,Math.round(Date.now()/1000-snapshot.sampled_at));
      message.textContent='Local snapshot: '+age+' seconds old'+(age>300?' — STALE':'');
+     const check=data.repo_check;
+     const result=check?.result;
+     if(check?.id && !result) message.textContent+=' · '+(Date.now()/1000-check.requested_at<300?'GitHub check pending…':'GitHub check timed out');
+     if(result) message.textContent+=' · GitHub check: '+Math.max(0,Math.round(Date.now()/1000-result.sampled_at))+'s ago';
      for(const repo of snapshot.repositories){
        const line=document.createElement('div');line.style.cssText='padding:8px 0;border-bottom:1px solid currentColor;overflow-wrap:anywhere';
        const name=document.createElement('strong');name.textContent=repo.name;
        const detail=document.createElement('div');detail.textContent=[repo.branch,repo.commit,repo.state].filter(Boolean).join(' · ');
-       line.append(name,detail);rows.append(line);
+       const remote=result?.repositories?.find(r=>r.name===repo.name);
+       const status=document.createElement('div');
+       const state=remote?.remote_state||'Not checked';
+       status.textContent=state+(remote?.remote_commit?' · remote '+remote.remote_commit+' · '+remote.behind+' incoming / '+remote.ahead+' ahead':'');
+       status.style.color=state==='Up to date'?'#65dc88':state==='Updates available'?'#f4d35e':state==='Not checked'?'inherit':'#ff8888';
+       if(remote && remote.commit!==repo.commit){status.textContent+=' · local commit changed; recheck';status.style.color='#f4d35e';}
+       line.append(name,detail,status);rows.append(line);
      }
    }catch(error){message.textContent='Status unavailable: '+error.message;}
    finally{button.disabled=false;}
  };
+ updates.querySelector('#novaRepoCheck').addEventListener('click',async()=>{
+   if(!window.NovaSecurity?.isOwner())return;
+   const button=updates.querySelector('#novaRepoCheck');button.disabled=true;
+   try{const response=await NovaSecurity.request('/repositories/check',{method:'POST'});if(!response.ok)throw new Error('HTTP '+response.status);await refreshRepos();}
+   catch(error){updates.querySelector('#novaRepoMessage').textContent='Check request failed: '+error.message;}
+   finally{button.disabled=false;}
+ });
+ setInterval(()=>{if(!panels.updates.hidden && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
  updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
  header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
  setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);

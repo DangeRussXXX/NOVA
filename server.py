@@ -261,6 +261,20 @@ def get_response():
         )
 
 
+# A single bounded, owner-requested fetch job; no arbitrary commands.
+import uuid
+repo_check = {"id": "", "requested_at": 0, "result": None}
+
+@app.post("/repositories/check")
+@require(google_owner)
+def request_repository_check():
+    with queue_lock:
+        now = time.time()
+        if repo_check["id"] and now - repo_check["requested_at"] < 300:
+            return jsonify({"id": repo_check["id"]})
+        repo_check.update(id=uuid.uuid4().hex, requested_at=now, result=None)
+        return jsonify({"id": repo_check["id"]})
+
 @app.post("/relay/heartbeat")
 @require(relay_auth)
 def relay_heartbeat():
@@ -273,17 +287,20 @@ def relay_heartbeat():
         rows = []
         for row in snapshot["repositories"][:20]:
             if isinstance(row, dict):
-                rows.append({key: str(row.get(key, ""))[:100] for key in ("name", "branch", "commit", "state")})
+                rows.append({key: str(row.get(key, ""))[:100] for key in ("name", "branch", "commit", "state", "remote_commit", "remote_state", "ahead", "behind")})
         stamp = snapshot.get("sampled_at")
         if isinstance(stamp, (int, float)) and 0 < stamp <= time.time() + 300:
             clean_snapshot = {"sampled_at": stamp, "repositories": rows}
     with queue_lock:
+        if clean_snapshot and repo_check["id"] and snapshot.get("check_id") == repo_check["id"]:
+            repo_check["result"] = clean_snapshot
         relay_health["repository_status"] = clean_snapshot
         relay_health["last_seen"] = time.time()
         relay_health["serial_open"] = payload.get("serial_open") is True
         relay_health["port"] = "COM9" if payload.get("port") == "COM9" else None
         relay_health["last_error"] = str(payload.get("error", ""))[:160]
-    return jsonify({"ok": True})
+        job = repo_check["id"] if repo_check["result"] is None and time.time() - repo_check["requested_at"] < 300 else ""
+    return jsonify({"ok": True, "repo_check_id": job})
 
 
 @app.get("/status")
@@ -308,6 +325,7 @@ def status():
                 "last_command_sent": relay_health["last_command_sent"],
             },
             "repository_status": relay_health.get("repository_status") if last_seen and now - last_seen < 45 else None,
+            "repo_check": dict(repo_check),
             "vehicle_interface": True,
         })
 

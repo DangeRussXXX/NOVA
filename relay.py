@@ -105,13 +105,29 @@ def clean_serial_line(raw):
 
 def main():
     repo_snapshot = {}
+    check_event = threading.Event()
     def sample_repositories():
+        completed = ""
         while True:
+            job = repo_snapshot.get("requested", "")
             try:
-                repo_snapshot["data"] = collect_repositories()
+                if job and job != completed:
+                    result = collect_repositories(fetch=True)
+                    result["check_id"] = job
+                    repo_snapshot["data"] = result
+                    completed = job
+                    # Keep the result until the cloud acknowledges it.
+                    while repo_snapshot.get("requested") == job:
+                        check_event.wait(5)
+                        check_event.clear()
+                else:
+                    repo_snapshot["data"] = collect_repositories()
             except Exception:
                 repo_snapshot["data"] = {"sampled_at": time.time(), "repositories": [], "error": "Repository scan failed"}
-            time.sleep(120)
+            if repo_snapshot.get("requested") and repo_snapshot.get("requested") != completed:
+                continue
+            check_event.wait(120)
+            check_event.clear()
     threading.Thread(target=sample_repositories, daemon=True).start()
     session = requests.Session()
     session.headers.update(HEADERS)
@@ -227,6 +243,10 @@ def main():
                             timeout=5,
                         )
                         heartbeat.raise_for_status()
+                        job = heartbeat.json().get("repo_check_id", "")
+                        if isinstance(job, str) and job != repo_snapshot.get("requested", ""):
+                            repo_snapshot["requested"] = job
+                            check_event.set()
                         last_error = ""
                     except requests.HTTPError as error:
                         last_error = str(error)[:160]
