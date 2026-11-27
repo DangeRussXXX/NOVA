@@ -1,6 +1,8 @@
 """NOVA local hardware relay: authenticated polling and rate-limited responses."""
 
 import os
+import threading
+from nova_repo_status import collect_repositories
 import re
 import time
 from collections import deque
@@ -102,6 +104,15 @@ def clean_serial_line(raw):
 
 
 def main():
+    repo_snapshot = {}
+    def sample_repositories():
+        while True:
+            try:
+                repo_snapshot["data"] = collect_repositories()
+            except Exception:
+                repo_snapshot["data"] = {"sampled_at": time.time(), "repositories": [], "error": "Repository scan failed"}
+            time.sleep(120)
+    threading.Thread(target=sample_repositories, daemon=True).start()
     session = requests.Session()
     session.headers.update(HEADERS)
     pending = deque()
@@ -212,7 +223,7 @@ def main():
                     try:
                         heartbeat = session.post(
                             HEARTBEAT_URL,
-                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error},
+                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data")},
                             timeout=5,
                         )
                         heartbeat.raise_for_status()

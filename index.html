@@ -4605,6 +4605,37 @@ window.addEventListener('load',function(){
  header.querySelectorAll('button').forEach(b=>{b.classList.add('novaGroupButton');b.dataset.group='nova';b.addEventListener('click',()=>{Object.values(panels).forEach(p=>p.hidden=true);theme('nova');});});
  const divider=()=>{const e=document.createElement('span');e.className='novaGroupDivider';e.setAttribute('aria-hidden','true');header.appendChild(e);};
  add('NOVA BROWSER','nova','browser');divider();
+ const updates=document.createElement('div');
+ updates.className='novaRightPanel';
+ updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaRepoRows"></div><small>Local snapshot only — GitHub updates are not checked in Stage 1.</small></div>';
+ makeFloat('updates',updates,'NOVA UPDATE MANAGER');
+ add('UPDATE MANAGER','nova','updates');
+ const refreshRepos=async()=>{
+   const message=updates.querySelector('#novaRepoMessage'), rows=updates.querySelector('#novaRepoRows'), button=updates.querySelector('#novaRepoRefresh');
+   rows.replaceChildren();
+   if(!window.NovaSecurity?.isOwner()){message.textContent='Owner sign-in required.';return;}
+   button.disabled=true;message.textContent='Reading NOVA Lab status…';
+   try{
+     const response=await NovaSecurity.request('/status',{method:'GET'});
+     if(!response.ok)throw new Error('HTTP '+response.status);
+     const data=await response.json(), snapshot=data.repository_status;
+     if(!NovaSecurity.isOwner())throw new Error('Owner sign-in required');
+     if(!snapshot){message.textContent='No recent repository telemetry. Check cloud and relay deployment.';return;}
+     const age=Math.max(0,Math.round(Date.now()/1000-snapshot.sampled_at));
+     message.textContent='Local snapshot: '+age+' seconds old'+(age>300?' — STALE':'');
+     for(const repo of snapshot.repositories){
+       const line=document.createElement('div');line.style.cssText='padding:8px 0;border-bottom:1px solid currentColor;overflow-wrap:anywhere';
+       const name=document.createElement('strong');name.textContent=repo.name;
+       const detail=document.createElement('div');detail.textContent=[repo.branch,repo.commit,repo.state].filter(Boolean).join(' · ');
+       line.append(name,detail);rows.append(line);
+     }
+   }catch(error){message.textContent='Status unavailable: '+error.message;}
+   finally{button.disabled=false;}
+ };
+ updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
+ header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
+ setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
+
  add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
  // One MEDIA button toggles the single combined media window.
  add('MEDIA','media',null,()=>{

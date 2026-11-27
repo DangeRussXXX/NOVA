@@ -267,7 +267,18 @@ def relay_heartbeat():
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return jsonify({"ok": False, "error": "Invalid heartbeat"}), 400
+    snapshot = payload.get("repository_status")
+    clean_snapshot = None
+    if isinstance(snapshot, dict) and isinstance(snapshot.get("repositories"), list):
+        rows = []
+        for row in snapshot["repositories"][:20]:
+            if isinstance(row, dict):
+                rows.append({key: str(row.get(key, ""))[:100] for key in ("name", "branch", "commit", "state")})
+        stamp = snapshot.get("sampled_at")
+        if isinstance(stamp, (int, float)) and 0 < stamp <= time.time() + 300:
+            clean_snapshot = {"sampled_at": stamp, "repositories": rows}
     with queue_lock:
+        relay_health["repository_status"] = clean_snapshot
         relay_health["last_seen"] = time.time()
         relay_health["serial_open"] = payload.get("serial_open") is True
         relay_health["port"] = "COM9" if payload.get("port") == "COM9" else None
@@ -296,6 +307,7 @@ def status():
                 "last_serial_rx": relay_health["last_serial_rx"],
                 "last_command_sent": relay_health["last_command_sent"],
             },
+            "repository_status": relay_health.get("repository_status") if last_seen and now - last_seen < 45 else None,
             "vehicle_interface": True,
         })
 
