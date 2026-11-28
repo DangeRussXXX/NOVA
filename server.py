@@ -35,6 +35,7 @@ CORS(
         r"/command": {"origins": [ORIGIN]},
         r"/response": {"origins": [ORIGIN]},
         r"/status": {"origins": [ORIGIN]},
+        r"/maintenance": {"origins": [ORIGIN]},
         r"/repositories/check": {"origins": [ORIGIN]},
     },
     allow_headers=["Authorization", "Content-Type"],
@@ -276,6 +277,30 @@ def request_repository_check():
         repo_check.update(id=uuid.uuid4().hex, requested_at=now, result=None)
         return jsonify({"id": repo_check["id"]})
 
+maintenance = None
+MAINT_NAMES = ("DangeRussZone", "DangerussZone002", "NOVA", "Residential-Wiring-Sim-V002", "residential-wiring-simulator", "WAVE-JTED")
+
+@app.post("/maintenance")
+@require(google_owner)
+def maintenance_request():
+    global maintenance
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("confirm") != "YES":
+        return jsonify(error="Confirmation required"), 400
+    action, name, target = data.get("action"), data.get("name"), data.get("target", "")
+    if action not in ("install", "rollback", "restart") or (action != "restart" and name not in MAINT_NAMES):
+        return jsonify(error="Invalid action"), 400
+    if action == "install" and (not isinstance(target,str) or not re.fullmatch(r"[0-9a-f]{7,40}",target)):
+        return jsonify(error="Invalid target"), 400
+    with queue_lock:
+        now = time.time()
+        if now-relay_health["last_seen"] > 15 or not relay_health.get("maintenance_ready"):
+            return jsonify(error="Maintenance relay offline"), 409
+        if maintenance and maintenance["state"] in ("pending","running") and (maintenance["state"] == "running" or now < maintenance["expires"]):
+            return jsonify(error="Maintenance already pending"), 409
+        maintenance = dict(id=uuid.uuid4().hex, action=action, name=name if action != "restart" else "", target=target if action == "install" else "", expires=now+60, state="pending")
+        return jsonify(id=maintenance["id"])
+
 @app.post("/relay/heartbeat")
 @require(relay_auth)
 def relay_heartbeat():
@@ -305,6 +330,13 @@ def relay_heartbeat():
             if health.get("error"):
                 clean_health["error"] = "System health sample unavailable"
     with queue_lock:
+        relay_health["maintenance_ready"] = payload.get("maintenance_ready") is True
+        report = payload.get("maintenance_report")
+        if maintenance and isinstance(report,dict) and report.get("id") == maintenance["id"] and report.get("state") in ("running","done","failed") and maintenance["state"] in ("pending","running"):
+            maintenance.update(state=report["state"], message=str(report.get("message",""))[:250])
+        if maintenance and maintenance["state"] == "pending" and time.time() > maintenance["expires"]:
+            maintenance.update(state="failed", message="Request expired")
+        task = dict(maintenance) if maintenance and maintenance["state"] == "pending" and relay_health["maintenance_ready"] else None
         relay_health["system_health"] = clean_health
         if clean_snapshot and repo_check["id"] and snapshot.get("check_id") == repo_check["id"]:
             repo_check["result"] = clean_snapshot
@@ -314,7 +346,7 @@ def relay_heartbeat():
         relay_health["port"] = "COM9" if payload.get("port") == "COM9" else None
         relay_health["last_error"] = str(payload.get("error", ""))[:160]
         job = repo_check["id"] if repo_check["result"] is None and time.time() - repo_check["requested_at"] < 300 else ""
-    return jsonify({"ok": True, "repo_check_id": job})
+    return jsonify({"ok": True, "repo_check_id": job, "maintenance_job": task})
 
 
 @app.get("/status")
@@ -340,6 +372,8 @@ def status():
             },
             "repository_status": relay_health.get("repository_status") if last_seen and now - last_seen < 45 else None,
             "repo_check": dict(repo_check),
+            "maintenance": dict(maintenance) if maintenance else None,
+            "maintenance_ready": relay_online and relay_health.get("maintenance_ready",False),
             "system_health": relay_health.get("system_health") if relay_online else None,
             "vehicle_interface": True,
         })

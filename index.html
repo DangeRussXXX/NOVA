@@ -915,6 +915,9 @@ let novaSystemStreamRow=0;
 const novaReadableStreamQueue=[];
 let novaReadableStreamBusy=false;
 let novaReadableStreamLast='';
+function showNovaResponse(message){
+  novaQueueResponse(message);
+}
 function novaQueueResponse(message){
   const clean=String(message||'').replace(/\s+/g,' ').trim();
   if(!clean || clean===novaReadableStreamLast)return;
@@ -1439,8 +1442,8 @@ function startVoice(){
 
   updateVoiceUI();
 
-  log("NOVA is listening", "voice");
-  showNovaResponse("NOVA is listening");
+  try { log("NOVA is listening", "voice"); } catch(error){ console.warn(error); }
+  try { showNovaResponse("NOVA is listening"); } catch(error){ console.warn(error); }
   awaitingUserName = false;
 
   // Start immediately from the button click; do not speak over the microphone.
@@ -1798,8 +1801,8 @@ function speakNext(){
   const text =
     speechQueue.shift();
 
-  showNovaResponse(text);
-  log(`NOVA: ${text}`, "voice");
+  try { showNovaResponse(text); } catch(error){ console.warn(error); }
+  try { log(`NOVA: ${text}`, "voice"); } catch(error){ console.warn(error); }
 
   isSpeaking = true;
 
@@ -1947,6 +1950,10 @@ function handleVoiceInput(rawText){
     return;
   }
 
+  if (/^(?:nova[ ,]+)?(?:check for updates|show system health|open update manager)$/.test(normalized) && typeof window.novaMaintenanceVoice === 'function'){
+    try { if(window.novaMaintenanceVoice(normalized.includes('check for updates')?'check':'show')) return; }
+    catch(error){ console.warn('Update Manager voice command failed:',error); }
+  }
   // Route the voice command through your existing logic
   routeVoiceCommand(normalized, text);  
 }
@@ -1968,7 +1975,7 @@ function normalizeVoice(text){
 
 function looksLikeCommand(text){
 
-  return /^(what|who|how|can|please|connect|disconnect|turn|switch|set|change|rename|forget|start|stop|play|pause|next|previous|run|system|status|open|show|add|delete|remove|clear|volume|music|video|youtube|calendar|reminder|time|date|help|sos|blink|led)/i
+  return /^(nova|check|what|who|how|can|please|connect|disconnect|turn|switch|set|change|rename|forget|start|stop|play|pause|next|previous|run|system|status|open|show|add|delete|remove|clear|volume|music|video|youtube|calendar|reminder|time|date|help|sos|blink|led)/i
     .test(text);
 
 }
@@ -4607,9 +4614,17 @@ window.addEventListener('load',function(){
  add('NOVA BROWSER','nova','browser');divider();
  const updates=document.createElement('div');
  updates.className='novaRightPanel';
- updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaHealth" style="padding:8px 0;border-bottom:1px solid currentColor"></div><div id="novaRepoRows"></div><small>Fetch only — no files are installed. Remote results are from the last requested check.</small></div>';
+ updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaHealth" style="padding:8px 0;border-bottom:1px solid currentColor"></div><div id="novaRepoRows"></div><button type="button" class="control" id="novaRestart">RESTART LAB</button><p id="novaMaintenanceStatus" role="status"></p><small>Updates require approval. Recovery references are local Git commits. Restart separately after securing hardware.</small></div>';
  makeFloat('updates',updates,'NOVA UPDATE MANAGER');
  add('UPDATE MANAGER','nova','updates');
+ const maintenance=async(action,name='',target='')=>{
+   if(!window.NovaSecurity?.isOwner())return;
+   const warning=action==='restart'?'Disconnect or make all attached hardware safe first. Restart NOVA-LAB-01?':action+' '+name+'? Running software will not restart automatically.';
+   if(prompt(warning+' Type YES to approve.')!=='YES')return;
+   try{const r=await NovaSecurity.request('/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,target,confirm:'YES'})});if(!r.ok)throw new Error('HTTP '+r.status);await refreshRepos();}catch(e){updates.querySelector('#novaMaintenanceStatus').textContent=e.message;}
+ };
+ updates.querySelector('#novaRestart').onclick=()=>maintenance('restart');
+ window.novaMaintenanceVoice=(action)=>{if(!window.NovaSecurity?.isOwner()){log('Update Manager requires owner sign-in.','warning');return true;}const b=header.querySelector('[data-panel="updates"]');if(panels.updates.hidden)b.click();if(action==='check')updates.querySelector('#novaRepoCheck').click();else refreshRepos();return true;};
  const refreshRepos=async()=>{
    const message=updates.querySelector('#novaRepoMessage'), rows=updates.querySelector('#novaRepoRows'), button=updates.querySelector('#novaRepoRefresh');
    rows.replaceChildren();
@@ -4621,6 +4636,9 @@ window.addEventListener('load',function(){
      if(!response.ok)throw new Error('HTTP '+response.status);
      const data=await response.json(), snapshot=data.repository_status;
      if(!NovaSecurity.isOwner())throw new Error('Owner sign-in required');
+     updates.querySelector('#novaRestart').disabled=!data.maintenance_ready;
+     const job=data.maintenance;
+     updates.querySelector('#novaMaintenanceStatus').textContent=job?[job.action,job.name,job.state,job.message].filter(Boolean).join(' · '):'';
      const health=data.system_health;
      const heading=document.createElement('strong');heading.textContent='NOVA LAB SYSTEM HEALTH';healthBox.append(heading);
      const metric=(label,value,color)=>{const line=document.createElement('div');line.textContent=label+': '+value;if(color)line.style.color=color;healthBox.append(line);};
@@ -4655,7 +4673,13 @@ window.addEventListener('load',function(){
        status.textContent=state+(remote?.remote_commit?' · remote '+remote.remote_commit+' · '+remote.behind+' incoming / '+remote.ahead+' ahead':'');
        status.style.color=state==='Up to date'?'#65dc88':state==='Updates available'?'#f4d35e':state==='Not checked'?'inherit':'#ff8888';
        if(remote && remote.commit!==repo.commit){status.textContent+=' · local commit changed; recheck';status.style.color='#f4d35e';}
-       line.append(name,detail,status);rows.append(line);
+       line.append(name,detail,status);
+       if(data.maintenance_ready && repo.state==='Clean'){
+         const addAction=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='control';b.textContent=label;b.onclick=fn;line.append(b);};
+         if(state==='Updates available' && remote.commit===repo.commit) addAction('INSTALL',()=>maintenance('install',repo.name,remote.remote_commit));
+         addAction('ROLLBACK',()=>maintenance('rollback',repo.name));
+       }
+       rows.append(line);
      }
    }catch(error){message.textContent='Status unavailable: '+error.message;}
    finally{button.disabled=false;}

@@ -2,6 +2,11 @@
 
 import os
 import threading
+try:
+    from nova_maintenance import execute
+except Exception as exc:
+    execute = None
+    print("Maintenance unavailable:", type(exc).__name__)
 from nova_repo_status import collect_repositories
 from nova_system_health import collect_system_health
 import re
@@ -105,6 +110,14 @@ def clean_serial_line(raw):
 
 
 def main():
+    maintenance_report = {}
+    maintenance_seen = set()
+    def run_maintenance(task):
+        try:
+            message = execute(task)
+            maintenance_report.update(state="done", message=message)
+        except Exception as exc:
+            maintenance_report.update(state="failed", message=type(exc).__name__ + ": " + (str(exc) if isinstance(exc, ValueError) else "Operation failed; inspect locally"))
     health_snapshot = {}
     def sample_health():
         while True:
@@ -246,10 +259,15 @@ def main():
                     try:
                         heartbeat = session.post(
                             HEARTBEAT_URL,
-                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data")},
+                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data"), "maintenance_ready": execute is not None, "maintenance_report": dict(maintenance_report)},
                             timeout=5,
                         )
                         heartbeat.raise_for_status()
+                        task = heartbeat.json().get("maintenance_job")
+                        if execute is not None and isinstance(task, dict) and task.get("id") and task["id"] not in maintenance_seen and maintenance_report.get("state") != "running":
+                            maintenance_seen.add(task["id"])
+                            maintenance_report.update(id=task["id"], state="running", message="")
+                            threading.Thread(target=run_maintenance, args=(task,), daemon=True).start()
                         job = heartbeat.json().get("repo_check_id", "")
                         if isinstance(job, str) and job != repo_snapshot.get("requested", ""):
                             repo_snapshot["requested"] = job
