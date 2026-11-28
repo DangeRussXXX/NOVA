@@ -1920,6 +1920,16 @@ function handleVoiceInput(rawText){
   try{log(`Voice: "${text}"`, "voice");}catch(error){console.warn(error);}
 
   const normalized = normalizeVoice(text);
+  // Update Manager commands are isolated from the existing voice router.
+  const updateVoice = normalized.replace(/^nova\s+/, "").trim();
+  if (/^(open (?:nova )?update manager|check for (?:nova )?updates|show (?:nova lab )?system health|refresh (?:nova )?update status)$/.test(updateVoice)) {
+    const panelButton = document.querySelector('[data-panel="updates"]');
+    if (!window.NovaSecurity?.isOwner()) { speak("Owner sign-in required."); return; }
+    if (!panelButton || !window.novaUpdateVoice) { speak("Update Manager is not ready."); return; }
+    window.novaUpdateVoice(updateVoice);
+    return;
+  }
+
 
   // Identity capture
   if (awaitingUserName) {
@@ -3691,7 +3701,7 @@ return `<div class="note">Exact NOVA command reference. Type these in SEND TO NO
 <div class="item"><b>connect / disconnect</b></div><div class="item"><b>status</b></div><div class="item"><b>system test</b></div><div class="item"><b>led on / led off</b></div><div class="item"><b>blink 5</b></div><div class="item"><b>sos</b></div><div class="item"><b>stop</b></div><div class="item"><b>help / commands</b></div></div>
 <div class="section">RSR TRAINER</div><div class="grid">
 <div class="item"><b>trainer led 0–7 on/off</b></div><div class="item"><b>trainer led all on/off</b></div><div class="item"><b>trainer blink 5</b></div><div class="item"><b>trainer sos</b></div><div class="item"><b>trainer morse</b></div></div>
-<div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
+<div class="section">NOVA UPDATE MANAGER</div><div class="grid"><div class="item"><b>Open update manager</b></div><div class="item"><b>Check for updates</b></div><div class="item"><b>Show system health</b></div><div class="item"><b>Refresh update status</b></div></div><div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
 <div class="item"><b>play / pause / stop music</b></div><div class="item"><b>next / previous song</b></div><div class="item"><b>shuffle / repeat</b></div><div class="item"><b>play video</b></div><div class="item"><b>add event ...</b></div><div class="item"><b>search Google for ...</b></div><div class="item"><b>open Google / Gmail / YouTube / Maps / Drive</b></div></div>`;
 }
 
@@ -3712,7 +3722,7 @@ return `<div class="note">NOVA understands the original exact commands plus natu
 <div class="item"><b>trainer led 0–7 on/off</b></div><div class="item"><b>trainer led all on/off</b></div><div class="item"><b>trainer blink 5</b></div><div class="item"><b>trainer sos</b></div><div class="item"><b>trainer morse</b></div></div>
 <div class="section">SYSTEM / NOVA</div><div class="grid">
 <div class="item"><b>connect / disconnect</b></div><div class="item"><b>status</b></div><div class="item"><b>system test</b></div><div class="item"><b>led on / led off</b></div><div class="item"><b>blink 5</b></div><div class="item"><b>sos</b></div><div class="item"><b>stop</b></div><div class="item"><b>help / commands</b></div></div>
-<div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
+<div class="section">NOVA UPDATE MANAGER</div><div class="grid"><div class="item"><b>Open update manager</b></div><div class="item"><b>Check for updates</b></div><div class="item"><b>Show system health</b></div><div class="item"><b>Refresh update status</b></div></div><div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
 <div class="item"><b>play / pause / stop music</b></div><div class="item"><b>next / previous song</b></div><div class="item"><b>shuffle / repeat</b></div><div class="item"><b>play video</b></div><div class="item"><b>add event ...</b></div><div class="item"><b>search Google for ...</b></div><div class="item"><b>open Google / Gmail / YouTube / Maps / Drive</b></div></div>`;
 }
 function openNovaHelpScreen(){openNovaInfoScreen("NOVA HELP",`<div class="grid"><div class="item"><b>TALK TO NOVA</b><br>Voice control.</div><div class="item"><b>NOVA COMMANDS</b><br>Exact command reference.</div><div class="item"><b>VOICE COMMANDS</b><br>Natural-language and voice examples.</div><div class="item"><b>COMMAND HISTORY</b><br>Commands received this session.</div></div>`);}
@@ -4655,20 +4665,20 @@ window.addEventListener('load',function(){
      const result=check?.result;
      if(check?.id && !result) message.textContent+=' · '+(Date.now()/1000-check.requested_at<300?'GitHub check pending…':'GitHub check timed out');
      if(result) message.textContent+=' · GitHub check: '+Math.max(0,Math.round(Date.now()/1000-result.sampled_at))+'s ago';
-     for(const repo of snapshot.repositories){
+     for(const repo of snapshot.repositories.filter(r=>r.name==='NOVA')){
        const line=document.createElement('div');line.style.cssText='padding:8px 0;border-bottom:1px solid currentColor;overflow-wrap:anywhere';
        const name=document.createElement('strong');name.textContent=repo.name;
        const detail=document.createElement('div');detail.textContent=[repo.branch,repo.commit,repo.state].filter(Boolean).join(' · ');
        const remote=result?.repositories?.find(r=>r.name===repo.name);
        const status=document.createElement('div');
        const state=remote?.remote_state||'Not checked';
-       status.textContent=state+(remote?.remote_commit?' · remote '+remote.remote_commit+' · '+remote.behind+' incoming / '+remote.ahead+' ahead':'');
+       status.textContent=state+(remote?.remote_commit?' · remote '+remote.remote_commit.slice(0,7)+' · '+remote.behind+' incoming / '+remote.ahead+' ahead':'');
        status.style.color=state==='Up to date'?'#65dc88':state==='Updates available'?'#f4d35e':state==='Not checked'?'inherit':'#ff8888';
        if(remote && remote.commit!==repo.commit){status.textContent+=' · local commit changed; recheck';status.style.color='#f4d35e';}
        line.append(name,detail,status);
        if(data.maintenance_ready && repo.state==='Clean'){
          const addAction=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='control';b.textContent=label;b.onclick=fn;line.append(b);};
-         if(state==='Updates available' && remote.commit===repo.commit) addAction('INSTALL',()=>maintenance('install',repo.name,remote.remote_commit));
+         if(age<=300 && state==='Updates available' && remote.commit===repo.commit && /^[0-9a-f]{40}$/.test(remote.remote_commit)) addAction('INSTALL',()=>maintenance('install',repo.name,remote.remote_commit));
          addAction('ROLLBACK',()=>maintenance('rollback',repo.name));
        }
        rows.append(line);
@@ -4685,6 +4695,19 @@ window.addEventListener('load',function(){
  });
  setInterval(()=>{if(!panels.updates.hidden && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
  updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
+ window.novaUpdateVoice=(command)=>{
+   if(!window.NovaSecurity?.isOwner())return;
+   const wasHidden=panels.updates.hidden;
+   if(wasHidden)open('updates','nova');
+   if(command.startsWith('check for')){
+     updates.querySelector('#novaRepoCheck').click();
+     speak('Checking NOVA for updates.');
+   }else{
+     if(!updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();
+     speak(command.startsWith('show')?'Showing NOVA Lab system health.':'Showing NOVA Update Manager.');
+   }
+ };
+
  header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
  setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
 
