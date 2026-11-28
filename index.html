@@ -423,7 +423,7 @@ body.novaElectricMediaMode .novaWelcomeMarquee #now{animation:novaWildRainbow 1.
 <div class="voiceStatus novaConsoleVoiceStatus"><span class="dot red" id="voiceDot"></span><span id="voiceText">VOICE OFF</span></div>
 
 <div class="commandRow mergedCommandRow novaConsoleCommandRow">
-    <button class="control good full" id="voiceButton" onclick="toggleVoice()">TALK TO NOVA</button>
+    <button class="control good full" id="voiceButton" type="button" onclick="toggleVoice()">TALK TO NOVA</button>
 <input autocomplete="off" id="commandInput" placeholder="Enter commands for NOVA." type="text"/>
 <button class="control primary" onclick="sendManualCommand()">SEND TO NOVA</button>
 </div>
@@ -804,16 +804,12 @@ const BAUD_RATE = 9600;
 
 let recognition = null;
 let recognitionRunning = false;
-let recognitionStarting = false;
-let recognitionWatchdog = null;
-let voiceGeneration = 0;
-let speechGeneration = 0;
-let speechWatchdog = null;
 let restartingRecognition = false;
 let voiceEnabled = false;
 
 let isSpeaking = false;
 let speechQueue = [];
+let novaSpeechGeneration = 0;
 
 let resumeRecognitionTimer = null;
 let recognitionCooldownTimer = null;
@@ -1082,7 +1078,7 @@ function log(message, type="system"){
   consoleEl.scrollTop =
     consoleEl.scrollHeight;
 
-  if(type === "voice") novaQueueResponse(message);
+  novaQueueResponse(message);
 
 }
 
@@ -1284,65 +1280,102 @@ function novaSetSystemVisualState(state,enabled){
   panel.classList.toggle(className,!!enabled);
 }
 
-function voiceFailure(message){
-  clearTimeout(recognitionWatchdog);
-  clearTimeout(resumeRecognitionTimer);
-  recognitionStarting = recognitionRunning = restartingRecognition = false;
-  voiceEnabled = false;
-  const old = recognition;
-  recognition = null;
-  if(old) { try { old.abort(); } catch(e) {} }
-  novaSetSystemVisualState("listening",false);
-  updateVoiceUI();
-  document.getElementById("voiceText").textContent = message;
-  console.warn("NOVA voice:", message);
-  log(message,"warning");
+function initializeVoice(){
+
+  if(!speechSupported){
+    return;
+  }
+
+  recognition =
+    new SpeechRecognition();
+
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = "en-US";
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    novaSetSystemVisualState("listening",true);
+
+    recognitionRunning = true;
+
+    (()=>{const el=document.getElementById("recognitionState");if(el)el.textContent="LISTENING";})();
+
+    document.getElementById(
+      "voiceText"
+    ).textContent =
+      "NOVA is listening";
+
+    document.getElementById(
+      "voiceDot"
+    ).className =
+      "dot green";
+
+  };
+
+
+  recognition.onend = () => {
+    novaSetSystemVisualState("listening",false);
+
+    recognitionRunning = false;
+
+    (()=>{const el=document.getElementById("recognitionState");if(el)el.textContent="OFF";})();
+
+    if(
+      voiceEnabled &&
+      !isSpeaking &&
+      !restartingRecognition
+    ){
+
+      scheduleRecognitionRestart();
+
+    }
+
+  };
+
+
+  recognition.onerror = event => {
+    novaSetSystemVisualState("listening",false);
+
+    recognitionRunning = false;
+
+    if(event.error !== 'no-speech' && event.error !== 'aborted'){
+      novaVoiceFailure(event.error);
+    }
+
+  };
+
+
+recognition.onresult = event => {
+
+  if (isSpeaking || !voiceEnabled) {
+    return;
+  }
+
+  for (let i = event.resultIndex; i < event.results.length; i++) {
+
+    const result = event.results[i];
+
+    // Ignore unfinished speech recognition results.
+    if (!result || !result.isFinal || !result[0]) {
+      continue;
+    }
+
+    const transcript = result[0].transcript.trim();
+
+    if (!transcript) {
+      continue;
+    }
+
+    // Route only finalized recognition results.
+    handleVoiceInput(transcript);
+
+  }
+
+};
+
 }
 
-function initializeVoice(){
-  if(!speechSupported) return;
-  const engine = new SpeechRecognition();
-  recognition = engine;
-  engine.continuous = false;
-  engine.interimResults = false;
-  engine.lang = "en-US";
-  engine.maxAlternatives = 1;
-  engine.onstart = () => {
-    if(recognition !== engine) return;
-    clearTimeout(recognitionWatchdog);
-    recognitionStarting = false;
-    recognitionRunning = true;
-    novaSetSystemVisualState("listening",true);
-    updateVoiceUI();
-    const el=document.getElementById("recognitionState");
-    if(el) el.textContent="LISTENING";
-  };
-  engine.onend = () => {
-    if(recognition !== engine) return;
-    clearTimeout(recognitionWatchdog);
-    recognitionStarting = recognitionRunning = false;
-    novaSetSystemVisualState("listening",false);
-    if(voiceEnabled && !isSpeaking) scheduleRecognitionRestart();
-  };
-  engine.onerror = event => {
-    if(recognition !== engine) return;
-    clearTimeout(recognitionWatchdog);
-    recognitionStarting = recognitionRunning = false;
-    novaSetSystemVisualState("listening",false);
-    if(event.error !== "no-speech" && event.error !== "aborted") {
-      voiceFailure("VOICE ERROR: " + event.error);
-    }
-  };
-  engine.onresult = event => {
-    if(recognition !== engine || isSpeaking || !voiceEnabled) return;
-    for(let i=event.resultIndex;i<event.results.length;i++){
-      const result=event.results[i];
-      if(!result || !result.isFinal || !result[0]) continue;
-      const transcript=result[0].transcript.trim();
-      if(transcript) handleVoiceInput(transcript);
-    }
-  };
-}
 
 /* ============================================================
    VOICE CONTROL
@@ -1374,41 +1407,71 @@ function toggleVoice(){
 
 
 function startVoice(){
+  // A deliberate user click starts a fresh recognition session.
   clearTimeout(recognitionCooldownTimer);
   clearTimeout(resumeRecognitionTimer);
-  clearTimeout(recognitionWatchdog);
-  clearTimeout(speechWatchdog);
-  voiceGeneration++;
-  speechGeneration++;
-  const old=recognition;
+  if(recognition){
+    recognition.onstart=recognition.onend=recognition.onerror=recognition.onresult=null;
+    try{recognition.abort();}catch(error){}
+  }
   recognition=null;
-  if(old){try{old.abort();}catch(e){}}
+  recognitionRunning=false;
+  restartingRecognition=false;
+  novaSpeechGeneration++;
   speechQueue.length=0;
   isSpeaking=false;
-  try{speechSynthesis.cancel();}catch(e){}
-  novaEndLiveSpeech();
-  novaSetSystemVisualState("speaking",false);
-  recognitionStarting=recognitionRunning=restartingRecognition=false;
+  try{window.speechSynthesis.cancel();}catch(error){}
   voiceEnabled=true;
   awaitingUserName=false;
-  updateVoiceUI();
-  startRecognition();
+  try{
+    initializeVoice();
+    if(!recognition)throw new Error('Speech recognition unavailable');
+    updateVoiceUI();
+    recognition.start();
+  }catch(error){
+    novaVoiceFailure(error.message || String(error));
+    return;
+  }
+  try{log('NOVA is listening','voice');}catch(error){console.warn(error);}
 }
 
-function stopVoice(){
+function novaVoiceFailure(reason){
   voiceEnabled=false;
-  voiceGeneration++;
+  recognitionRunning=false;
+  restartingRecognition=false;
   clearTimeout(resumeRecognitionTimer);
   clearTimeout(recognitionCooldownTimer);
-  clearTimeout(recognitionWatchdog);
-  const old=recognition;
-  recognition=null;
-  recognitionStarting=recognitionRunning=restartingRecognition=false;
-  if(old){try{old.abort();}catch(e){}}
-  novaSetSystemVisualState("listening",false);
   updateVoiceUI();
-  log("Voice control disabled.","voice");
+  const button=document.getElementById('voiceButton');
+  if(button){button.textContent='VOICE ERROR — RETRY';button.title=reason;}
+  const status=document.getElementById('voiceText');
+  if(status)status.textContent='VOICE ERROR: '+reason;
+  console.error('NOVA voice:',reason);
 }
+
+
+function stopVoice(){
+
+  voiceEnabled = false;
+
+  stopRecognitionForSpeech();
+
+  clearTimeout(resumeRecognitionTimer);
+  clearTimeout(recognitionCooldownTimer);
+
+  updateVoiceUI();
+
+  log(
+    "Voice control disabled.",
+    "warning"
+  );
+
+  showNovaResponse(
+    "Voice control disabled."
+  );
+
+}
+
 
 function updateVoiceUI(){
 
@@ -1454,7 +1517,7 @@ function updateVoiceUI(){
   }else{
 
     button.textContent =
-      "TALK TO NOVA";
+      "START VOICE";
 
     button.className =
       "control good full";
@@ -1482,29 +1545,68 @@ function updateVoiceUI(){
    ============================================================ */
 
 function startRecognition(){
-  if(!voiceEnabled || isSpeaking || recognitionRunning || recognitionStarting || restartingRecognition) return;
+
+  if(
+    !voiceEnabled ||
+    isSpeaking ||
+    recognitionRunning ||
+    restartingRecognition
+  ){
+    return;
+  }
+
+  if(!recognition){
+    initializeVoice();
+  }
+
+  if(!recognition){
+
+    log(
+      "Recognition start skipped: speech recognition is not initialized.",
+      "warning"
+    );
+
+    return;
+  }
+
   try{
-    if(!recognition) initializeVoice();
-    if(!recognition) throw new Error("Speech recognition unavailable");
-    recognitionStarting=true;
-    const engine=recognition;
-    recognitionWatchdog=setTimeout(()=>{
-      if(recognition===engine && recognitionStarting) voiceFailure("VOICE ERROR: microphone startup timed out");
-    },10000);
-    engine.start();
-  }catch(error){voiceFailure("VOICE ERROR: "+error.message);}
+
+    recognition.start();
+
+  }catch(error){
+
+    if(
+      !String(error.message)
+        .toLowerCase()
+        .includes("already started")
+    ){
+
+      novaVoiceFailure(error.message || String(error));
+
+    }
+
+  }
+
 }
 
+
 function stopRecognitionForSpeech(){
+
   clearTimeout(resumeRecognitionTimer);
-  clearTimeout(recognitionWatchdog);
-  restartingRecognition=false;
-  const old=recognition;
-  recognition=null;
-  recognitionStarting=recognitionRunning=false;
-  if(old){try{old.abort();}catch(e){}}
-  novaSetSystemVisualState("listening",false);
+
+  if(
+    recognition &&
+    recognitionRunning
+  ){
+
+    try{
+      recognition.abort();
+    }catch(e){}
+
+  }
+
 }
+
 
 function scheduleRecognitionRestart(){
 
@@ -1690,9 +1792,9 @@ function speakNext(){
 
   const text =
     speechQueue.shift();
-  const generation=++speechGeneration;
 
-  try{showNovaResponse(text); log(`NOVA: ${text}`, "voice");}catch(e){console.warn(e);}
+  try{showNovaResponse(text);}catch(error){console.warn(error);}
+  try{log(`NOVA: ${text}`, "voice");}catch(error){console.warn(error);}
 
   isSpeaking = true;
 
@@ -1704,6 +1806,7 @@ function speakNext(){
   new SpeechSynthesisUtterance(text);
 
 let novaLiveSpeech=null;
+const generation=novaSpeechGeneration;
 
 utterance.rate = 0.86;
 utterance.pitch = 1.08;
@@ -1737,13 +1840,13 @@ if(preferred){
 }
 
   utterance.onstart = () => {
-    if(generation!==speechGeneration)return;
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",true);
     novaLiveSpeech=novaBeginLiveSpeech(text,utterance.rate);
   };
 
   utterance.onboundary = event => {
-    if(generation!==speechGeneration)return;
+    if(generation!==novaSpeechGeneration)return;
     if(
       novaLiveSpeech &&
       Number.isFinite(event.charIndex)
@@ -1753,8 +1856,7 @@ if(preferred){
   };
 
   utterance.onend = () => {
-    if(generation!==speechGeneration)return;
-    clearTimeout(speechWatchdog);
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",false);
 
     if(novaLiveSpeech)novaLiveSpeech.finish();
@@ -1773,8 +1875,7 @@ if(preferred){
   };
 
   utterance.onerror = () => {
-    if(generation!==speechGeneration)return;
-    clearTimeout(speechWatchdog);
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",false);
     novaEndLiveSpeech();
 
@@ -1786,15 +1887,9 @@ if(preferred){
 
   };
 
-  speechWatchdog=setTimeout(()=>{
-    if(generation!==speechGeneration)return;
-    speechGeneration++;
-    try{speechSynthesis.cancel();}catch(e){}
-    novaSetSystemVisualState("speaking",false);
-    novaEndLiveSpeech();
-    speakNext();
-  },Math.max(15000,text.length*160+5000));
-  try{speechSynthesis.speak(utterance);}catch(e){utterance.onerror();}
+  speechSynthesis.speak(
+    utterance
+  );
 
 }
 
@@ -1822,7 +1917,7 @@ function handleVoiceInput(rawText){
 
   (()=>{const el=document.getElementById("voiceLastShort");if(el)el.textContent=text.slice(0, 45);})();
 
-  log(`Voice: "${text}"`, "voice");
+  try{log(`Voice: "${text}"`, "voice");}catch(error){console.warn(error);}
 
   const normalized = normalizeVoice(text);
 
@@ -4109,7 +4204,13 @@ document.addEventListener(
 function initializeNovaAlwaysAliveDisplay(){
   updateNovaIrisDashboard();
 
-
+  setTimeout(()=>{
+    novaQueueResponse(
+      voiceEnabled
+        ? "Voice control enabled. Listening for voice input..."
+        : "Command Center initialized. NOVA ready."
+    );
+  },250);
 }
 
 if(document.readyState==="loading"){
@@ -4125,7 +4226,13 @@ if(document.readyState==="loading"){
 
 
 function initializeNovaSystemStream(){
+  setTimeout(()=>{
+    novaQueueResponse("Command Center initialized.");
+  },180);
 
+  setTimeout(()=>{
+    novaQueueResponse("NOVA system stream online.");
+  },650);
 }
 
 if(document.readyState==="loading"){
@@ -4168,7 +4275,7 @@ if(document.readyState==="loading"){
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="modules/nova-security.js?v=2"></script>
-<script src="hardware/nova-hardware.js?v=3-voice-quiet"></script>
+<script src="hardware/nova-hardware.js?v=2"></script>
 <script src="hardware/amomii-one/amomii-one.js?v=1.0.0"></script>
 <script src="modules/nova-browser.js"></script>
 <script src="modules/nova-calendar.js?v=outlook-mail-edit3"></script>
@@ -4498,6 +4605,89 @@ window.addEventListener('load',function(){
  header.querySelectorAll('button').forEach(b=>{b.classList.add('novaGroupButton');b.dataset.group='nova';b.addEventListener('click',()=>{Object.values(panels).forEach(p=>p.hidden=true);theme('nova');});});
  const divider=()=>{const e=document.createElement('span');e.className='novaGroupDivider';e.setAttribute('aria-hidden','true');header.appendChild(e);};
  add('NOVA BROWSER','nova','browser');divider();
+ const updates=document.createElement('div');
+ updates.className='novaRightPanel';
+ updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaHealth" style="padding:8px 0;border-bottom:1px solid currentColor"></div><div id="novaRepoRows"></div><button type="button" class="control" id="novaRestart">RESTART LAB</button><p id="novaMaintenanceStatus" role="status"></p><small>Updates require approval. Recovery references are local Git commits. Restart separately after securing hardware.</small></div>';
+ makeFloat('updates',updates,'NOVA UPDATE MANAGER');
+ add('UPDATE MANAGER','nova','updates');
+ const maintenance=async(action,name='',target='')=>{
+   if(!window.NovaSecurity?.isOwner())return;
+   const warning=action==='restart'?'Disconnect or make all attached hardware safe first. Restart NOVA-LAB-01?':action+' '+name+'? Running software will not restart automatically.';
+   if(prompt(warning+' Type YES to approve.')!=='YES')return;
+   try{const r=await NovaSecurity.request('/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,target,confirm:'YES'})});if(!r.ok)throw new Error('HTTP '+r.status);await refreshRepos();}catch(e){updates.querySelector('#novaMaintenanceStatus').textContent=e.message;}
+ };
+ updates.querySelector('#novaRestart').onclick=()=>maintenance('restart');
+ const refreshRepos=async()=>{
+   const message=updates.querySelector('#novaRepoMessage'), rows=updates.querySelector('#novaRepoRows'), button=updates.querySelector('#novaRepoRefresh');
+   rows.replaceChildren();
+   const healthBox=updates.querySelector('#novaHealth');healthBox.replaceChildren();
+   if(!window.NovaSecurity?.isOwner()){message.textContent='Owner sign-in required.';return;}
+   button.disabled=true;message.textContent='Reading NOVA Lab status…';
+   try{
+     const response=await NovaSecurity.request('/status',{method:'GET'});
+     if(!response.ok)throw new Error('HTTP '+response.status);
+     const data=await response.json(), snapshot=data.repository_status;
+     if(!NovaSecurity.isOwner())throw new Error('Owner sign-in required');
+     updates.querySelector('#novaRestart').disabled=!data.maintenance_ready;
+     const job=data.maintenance;
+     updates.querySelector('#novaMaintenanceStatus').textContent=job?[job.action,job.name,job.state,job.message].filter(Boolean).join(' · '):'';
+     const health=data.system_health;
+     const heading=document.createElement('strong');heading.textContent='NOVA LAB SYSTEM HEALTH';healthBox.append(heading);
+     const metric=(label,value,color)=>{const line=document.createElement('div');line.textContent=label+': '+value;if(color)line.style.color=color;healthBox.append(line);};
+     metric('Relay',data.relay?.online?'Online':'Offline',data.relay?.online?'#65dc88':'#ff8888');
+     const healthAge=health?Math.max(0,Math.round(data.server_time-health.sampled_at)):null;
+     if(!health||health.error||healthAge>150){metric('Telemetry',healthAge>150?'Stale':'Unavailable','#f4d35e');}
+     else{
+       const fmt=(v,unit)=>Number.isFinite(v)?v+' '+unit:'Unavailable';
+       const color=v=>v>=90?'#ff8888':v>=75?'#f4d35e':'#65dc88';
+       const ram=health.ram_total_mb>0?Math.round(100*(1-health.ram_available_mb/health.ram_total_mb)):NaN;
+       metric('CPU',fmt(health.cpu_percent,'%'),color(health.cpu_percent));
+       metric('RAM',fmt(ram,'%')+' used · '+fmt(health.ram_available_mb,'MB')+' free / '+fmt(health.ram_total_mb,'MB'),color(ram));
+       metric('System disk',fmt(health.disk_free_gb,'GiB')+' free / '+fmt(health.disk_total_gb,'GiB'));
+       metric('Disk activity',fmt(health.disk_active_percent,'%'),color(health.disk_active_percent));
+       metric('Uptime',Number.isFinite(health.uptime_seconds)?Math.floor(health.uptime_seconds/3600)+'h '+Math.floor(health.uptime_seconds%3600/60)+'m':'Unavailable');
+       metric('Python processes',fmt(health.python_count,''));metric('Sample age',healthAge+'s');
+     }
+     if(!snapshot){message.textContent='No recent repository telemetry. Check cloud and relay deployment.';return;}
+     const age=Math.max(0,Math.round(Date.now()/1000-snapshot.sampled_at));
+     message.textContent='Local snapshot: '+age+' seconds old'+(age>300?' — STALE':'');
+     const check=data.repo_check;
+     const result=check?.result;
+     if(check?.id && !result) message.textContent+=' · '+(Date.now()/1000-check.requested_at<300?'GitHub check pending…':'GitHub check timed out');
+     if(result) message.textContent+=' · GitHub check: '+Math.max(0,Math.round(Date.now()/1000-result.sampled_at))+'s ago';
+     for(const repo of snapshot.repositories){
+       const line=document.createElement('div');line.style.cssText='padding:8px 0;border-bottom:1px solid currentColor;overflow-wrap:anywhere';
+       const name=document.createElement('strong');name.textContent=repo.name;
+       const detail=document.createElement('div');detail.textContent=[repo.branch,repo.commit,repo.state].filter(Boolean).join(' · ');
+       const remote=result?.repositories?.find(r=>r.name===repo.name);
+       const status=document.createElement('div');
+       const state=remote?.remote_state||'Not checked';
+       status.textContent=state+(remote?.remote_commit?' · remote '+remote.remote_commit+' · '+remote.behind+' incoming / '+remote.ahead+' ahead':'');
+       status.style.color=state==='Up to date'?'#65dc88':state==='Updates available'?'#f4d35e':state==='Not checked'?'inherit':'#ff8888';
+       if(remote && remote.commit!==repo.commit){status.textContent+=' · local commit changed; recheck';status.style.color='#f4d35e';}
+       line.append(name,detail,status);
+       if(data.maintenance_ready && repo.state==='Clean'){
+         const addAction=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='control';b.textContent=label;b.onclick=fn;line.append(b);};
+         if(state==='Updates available' && remote.commit===repo.commit) addAction('INSTALL',()=>maintenance('install',repo.name,remote.remote_commit));
+         addAction('ROLLBACK',()=>maintenance('rollback',repo.name));
+       }
+       rows.append(line);
+     }
+   }catch(error){message.textContent='Status unavailable: '+error.message;}
+   finally{button.disabled=false;}
+ };
+ updates.querySelector('#novaRepoCheck').addEventListener('click',async()=>{
+   if(!window.NovaSecurity?.isOwner())return;
+   const button=updates.querySelector('#novaRepoCheck');button.disabled=true;
+   try{const response=await NovaSecurity.request('/repositories/check',{method:'POST'});if(!response.ok)throw new Error('HTTP '+response.status);await refreshRepos();}
+   catch(error){updates.querySelector('#novaRepoMessage').textContent='Check request failed: '+error.message;}
+   finally{button.disabled=false;}
+ });
+ setInterval(()=>{if(!panels.updates.hidden && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
+ updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
+ header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
+ setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
+
  add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
  // One MEDIA button toggles the single combined media window.
  add('MEDIA','media',null,()=>{

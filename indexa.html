@@ -1,0 +1,4802 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>NOVA Command Center</title>
+<link rel="stylesheet" href="nova.css?v=1.9.7-theme-repair-buttons12">
+<link rel="stylesheet" href="hardware/rsr-trainer/rsr-trainer.css?v=1.9.23">
+<link rel="stylesheet" href="hardware/amomii-one/amomii-one.css?v=1.0.0">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><text y=%2252%22 font-size=%2252%22>⚡</text></svg>">
+<!-- NOVA 1.8.1: page styles moved to nova.css; loaded after base rules in original order. -->
+
+<!-- NOVA 1.9.16: viewport-based theater, independent of dashboard transforms -->
+<style id="novaTheaterMainFix">
+/* 1.9.20: constrain the theater to the viewport, not the viewport WIDTH. */
+.novaUnifiedConsole{position:relative!important}
+.novaUnifiedConsole .novaLeftHome{position:relative!important;overflow:hidden!important}
+body.novaHybridVideoActive .novaUnifiedConsole .novaLeftHome{
+ height:clamp(220px, calc(100dvh - 245px), 680px)!important;
+ min-height:0!important;max-height:calc(100dvh - 245px)!important;
+}
+#novaHybridVideoStage[hidden],#novaHybridBackOrb[hidden]{display:none!important}
+.novaUnifiedConsole .novaLeftHome > #novaHybridVideoStage:not([hidden]){
+ position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;aspect-ratio:auto!important;
+ max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;
+ margin:0!important;padding:0!important;transform:none!important;
+ display:block!important;background:#000!important;overflow:hidden!important;
+ border:0!important;border-radius:6px!important;z-index:160!important;
+}
+.novaUnifiedConsole .novaLeftHome > #novaHybridVideoStage:not([hidden]) iframe,
+.novaUnifiedConsole .novaLeftHome > #novaHybridVideoStage:not([hidden]) video{
+ display:block!important;position:absolute!important;inset:0!important;
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ margin:0!important;transform:none!important;object-fit:contain!important;border:0!important;background:#000!important;
+}
+/* RETURN TO ORB — visible only in video mode */
+
+.novaUnifiedConsole > #novaHybridBackOrb:not([hidden]){
+    position:absolute!important;
+    right:12px!important;
+    top:12px!important;
+    left:auto!important;
+    bottom:auto!important;
+    z-index:1100!important;
+    display:inline-flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+    background:#092633!important;
+    color:#a8f1ff!important;
+    border:1px solid #2acbe9!important;
+    border-radius:7px!important;
+    padding:8px 12px!important;
+    cursor:pointer!important;
+    font-weight:700!important;
+}
+
+/* Hide when the video screen is inactive */
+body:not(.novaHybridVideoActive)
+.novaUnifiedConsole > #novaHybridBackOrb {
+    display:none!important;
+}
+
+/* Also handle the actual media-controls location used by NOVA. */
+body:not(.novaHybridVideoActive) #novaMediaVideoControls #novaHybridBackOrb {
+    display:none!important;
+}
+body.novaHybridVideoActive #novaMediaVideoControls #novaHybridBackOrb:not([hidden]) {
+    display:inline-flex!important;
+    visibility:visible!important;
+    opacity:1!important;
+}
+
+/* Respect the button's hidden attribute */
+#novaHybridBackOrb[hidden]{
+    display:none!important;
+}
+.novaUnifiedConsole .novaAdaptivePlayer{position:relative!important;z-index:300!important}
+.novaUnifiedConsole .novaUnifiedBody{position:relative!important;z-index:300!important}
+@media(max-height:600px){body.novaHybridVideoActive .novaUnifiedConsole .novaLeftHome{height:max(180px,calc(100dvh - 220px))!important;max-height:none!important}}
+
+/* NOVA reversible video/orb navigation */
+#novaReturnToVideoButton[hidden]{display:none!important}
+#novaReturnToVideoButton{
+ position:absolute!important;right:12px!important;top:12px!important;
+ z-index:1101!important;align-items:center;justify-content:center;
+ background:#092633!important;color:#a8f1ff!important;
+ border:1px solid #2acbe9!important;border-radius:7px!important;
+ padding:8px 12px!important;cursor:pointer!important;font-weight:700!important;
+}
+body.novaHybridVideoParked #novaHybridVideoStage{display:none!important}
+body.novaHybridVideoParked #novaCoreContainer{display:block!important}
+body.novaHybridVideoParked .novaUnifiedConsole .novaLeftHome{
+ height:auto!important;max-height:none!important;
+}
+body.novaHybridVideoParked #novaHybridBackOrb{display:none!important}
+</style>
+<style id="novaVoiceBottomPlacement">
+.novaConsoleCommandRow{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important}
+.novaConsoleCommandRow #voiceButton{order:0!important;flex:0 0 auto!important;width:auto!important;min-width:118px!important;max-width:none!important;margin:0!important;white-space:nowrap!important}
+.novaConsoleCommandRow #commandInput{order:1!important;flex:1 1 auto!important;min-width:0!important;width:auto!important}
+.novaConsoleCommandRow > button:not(#voiceButton){order:2!important;flex:0 0 auto!important;white-space:nowrap!important}
+@media(max-width:520px){.novaConsoleCommandRow{gap:5px!important}.novaConsoleCommandRow #voiceButton{min-width:0!important;padding:8px 6px!important}.novaConsoleCommandRow > button:not(#voiceButton){padding:8px 6px!important}}
+</style>
+
+<style id="novaReadableFloatingStreamFix">
+/* Dedicated visible layer independent of NOVA's legacy hidden tickers. */
+.novaUnifiedConsole .novaLeftHome{position:relative!important;isolation:isolate!important}
+#novaHudTicker,#novaPersistentTicker{display:none!important}
+#novaReadableVoiceOverlay{
+ position:absolute!important;inset:0!important;display:block!important;
+ z-index:2147483000!important;pointer-events:none!important;overflow:hidden!important;
+ background:none!important;border:0!important;box-shadow:none!important;
+ visibility:visible!important;opacity:1!important;
+}
+#novaReadableVoiceOverlay .novaReadableFloatingLine{
+ position:absolute!important;left:5%!important;bottom:12px!important;
+ width:90%!important;box-sizing:border-box!important;
+ font:500 clamp(11px,1.1vw,14px)/1.35 Consolas,monospace!important;
+ color:#79d99a!important;text-shadow:0 1px 2px #001b09,0 0 3px #075b27!important;
+ background:none!important;border:0!important;padding:0!important;margin:0!important;
+ overflow-wrap:anywhere!important;white-space:normal!important;
+ animation:novaReadableRise 12s linear forwards!important;
+}
+@keyframes novaReadableRise{
+ 0%{transform:translateY(0);opacity:0}
+ 5%{opacity:1}
+ 42%{opacity:1}
+ 55%{opacity:.72}
+ 75%{opacity:.25}
+ 100%{transform:translateY(var(--nova-travel,-450px));opacity:0}
+}
+</style>
+
+<style id="novaMediaCenter20261013">
+/* Restore floating text travel; overlay stays transparent and non-interactive. */
+#novaReadableVoiceOverlay{overflow:hidden!important;pointer-events:none!important}
+#novaReadableVoiceOverlay .novaReadableFloatingLine{
+ animation:novaReadableRise 12s linear forwards!important;
+ will-change:transform,opacity;
+}
+/* One combined Media Center, with persistent show/hide sections. */
+.novaMediaCenterToolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid #28576a;border-radius:9px;background:#091b25;color:#69eaff;letter-spacing:1px;margin-bottom:12px}
+.novaMediaCenterToolbar button{background:#112a36;color:#9ceeff;border:1px solid #34768c;border-radius:7px;padding:9px 12px;cursor:pointer}
+.novaUnifiedMediaBody{display:block!important}
+.novaMediaCenterSection{border:1px solid #274553;border-radius:9px;margin:0 0 12px;background:#080f17;overflow:hidden}
+.novaMediaCenterSection>summary{cursor:pointer;user-select:none;padding:13px 15px;font-weight:800;letter-spacing:1.3px;color:#50e5ff;background:#0d202a}
+.novaMediaCenterSection>.novaMediaBox{margin:0!important;border:0!important;border-radius:0!important;width:100%!important}
+.novaMediaCenterSection:not([open])>.novaMediaBox{display:none!important}
+/* Wild, randomized accents while preserving the scrolling trajectory. */
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaReadableFloatingLine{color:var(--nova-electric,#36d9ff)!important;text-shadow:0 0 8px currentColor,0 0 19px currentColor!important}
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaMediaFlash{animation:novaReadableRise 12s linear forwards,novaWildFlash .44s steps(2,end) infinite!important;animation-delay:0s,var(--nova-effect-delay,0s)!important}
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaMediaGlitch{animation:novaReadableRise 12s linear forwards,novaWildGlitch .7s steps(3,end) infinite!important}
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaMediaRainbow{animation:novaReadableRise 12s linear forwards,novaWildRainbow 1.2s linear infinite!important}
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaMediaPulse{animation:novaReadableRise 12s linear forwards,novaWildPulse .65s ease-in-out infinite!important}
+body.novaElectricMediaMode #novaReadableVoiceOverlay .novaMediaJitter{animation:novaReadableRise 12s linear forwards,novaWildJitter .3s steps(3,end) infinite!important}
+body.novaElectricMediaMode .novaWelcomeMarquee #now{animation:novaWildRainbow 1.5s linear infinite!important}
+@keyframes novaWildFlash{0%,46%,100%{visibility:visible}47%,70%{visibility:hidden}}
+@keyframes novaWildGlitch{0%,100%{letter-spacing:normal;filter:none}30%{letter-spacing:3px;filter:hue-rotate(120deg)}65%{letter-spacing:-.5px;filter:hue-rotate(280deg)}}
+@keyframes novaWildRainbow{0%{color:#00e5ff;text-shadow:0 0 9px #00e5ff}25%{color:#ff3cac;text-shadow:0 0 14px #ff3cac}50%{color:#f9f000;text-shadow:0 0 14px #f9f000}75%{color:#39ff88;text-shadow:0 0 14px #39ff88}100%{color:#00e5ff;text-shadow:0 0 9px #00e5ff}}
+@keyframes novaWildPulse{0%,100%{font-size:clamp(11px,1.1vw,14px);letter-spacing:0}50%{font-size:clamp(14px,1.5vw,19px);letter-spacing:2px}}
+@keyframes novaWildJitter{0%,100%{text-indent:0;filter:none}30%{text-indent:10px;filter:hue-rotate(100deg)}70%{text-indent:-8px;filter:hue-rotate(240deg)}}
+@media(prefers-reduced-motion:reduce){body.novaElectricMediaMode #novaReadableVoiceOverlay .novaReadableFloatingLine{animation:novaReadableRise 12s linear forwards!important}body.novaElectricMediaMode .novaWelcomeMarquee #now{animation:none!important}}
+</style>
+<style id="novaMediaSystemStackFix20261013">
+/* Match NOVA SYSTEM: one centered dialog, full-width vertically stacked sections. */
+.novaFloatPanel[data-nova-panel="library"]{
+  top:clamp(24px,5vh,55px)!important;left:50%!important;
+  transform:translateX(-50%)!important;width:min(980px,96vw)!important;
+  height:min(88dvh,820px)!important;max-height:94dvh!important;
+  padding:20px!important;resize:both!important;
+  background:#080d15!important;border:1px solid #2b3e50!important;
+  border-radius:13px!important;overflow:auto!important;
+}
+.novaFloatPanel[data-nova-panel="library"] > #novaMediaLeft{
+  display:block!important;flex:none!important;width:100%!important;
+  max-width:100%!important;height:auto!important;min-height:0!important;
+  overflow:visible!important;margin:0!important;padding:0!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterToolbar{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  width:100%!important;min-height:60px!important;margin:0 0 14px!important;
+  padding:12px 54px 12px 18px!important;background:#0d141e!important;
+  border:1px solid #293d4d!important;border-radius:10px!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterToolbar strong{
+  color:#35dfff!important;font-size:15px!important;letter-spacing:2px!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaUnifiedMediaBody{
+  display:flex!important;flex-direction:column!important;grid-template-columns:none!important;
+  grid-template-rows:none!important;gap:12px!important;
+  width:100%!important;height:auto!important;min-height:0!important;
+  padding:0!important;overflow:visible!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterSection{
+  display:block!important;flex:none!important;width:100%!important;height:auto!important;
+  min-height:0!important;max-height:none!important;overflow:visible!important;
+  margin:0!important;border:1px solid #293d4d!important;border-radius:10px!important;
+  background:#080e16!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterSection > summary{
+  display:list-item!important;cursor:pointer!important;padding:17px 18px!important;
+  color:#35dfff!important;background:#09121b!important;
+  font-size:14px!important;font-weight:800!important;letter-spacing:1px!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterSection > .novaMediaBox{
+  display:flex!important;flex-direction:column!important;flex:none!important;
+  width:100%!important;height:auto!important;min-height:0!important;
+  max-height:none!important;overflow:visible!important;padding:18px!important;
+  border:0!important;margin:0!important;background:#08121c!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaMediaCenterSection:not([open]) > .novaMediaBox{
+  display:none!important;
+}
+.novaFloatPanel[data-nova-panel="library"] #library,
+.novaFloatPanel[data-nova-panel="library"] #tracks{
+  flex:none!important;min-height:90px!important;height:auto!important;
+  max-height:260px!important;overflow-y:auto!important;
+}
+.novaFloatPanel[data-nova-panel="library"] #playlistNames{
+  flex:none!important;height:auto!important;min-height:42px!important;
+  max-height:160px!important;overflow-y:auto!important;
+}
+.novaFloatPanel[data-nova-panel="library"] .novaFloatClose{
+  position:absolute!important;right:30px!important;top:36px!important;
+  width:30px!important;height:30px!important;
+}
+@media(max-width:760px){
+  .novaFloatPanel[data-nova-panel="library"]{
+    top:12px!important;left:50%!important;width:96vw!important;
+    height:94dvh!important;max-height:94dvh!important;
+    padding:10px!important;resize:none!important;
+  }
+  .novaFloatPanel[data-nova-panel="library"] .novaMediaCenterToolbar{
+    padding:10px 42px 10px 10px!important;
+  }
+  .novaFloatPanel[data-nova-panel="library"] .novaFloatClose{
+    right:19px!important;top:21px!important;
+  }
+}
+</style>
+
+<style id="novaMailCalendarStyle">
+.novaMailTabs,.novaMailToolbar,.novaMailActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 15px}
+.novaMailToolbar label{display:flex;align-items:center;gap:9px}
+#novaMailContent{padding:12px 4px}
+#novaMailContent[hidden],#novaMailReader[hidden],#novaMailComposer[hidden],#novaCalendarContent[hidden]{display:none!important}
+.novaMailList{display:flex;flex-direction:column;gap:8px}
+.novaMailItem{display:block;width:100%;text-align:left;background:#0b1b29;color:#d6edf7;border:1px solid #2a5264;border-radius:8px;padding:12px;cursor:pointer}
+.novaMailItem strong{display:block;color:#49dfff;margin:4px 0}
+.novaMailItem small{color:#9ab8c8}
+#novaMailReader,#novaMailComposer{border:1px solid #2a5264;border-radius:9px;padding:16px;margin-top:14px;background:#091723}
+#novaMailReaderBody{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:360px;overflow:auto}
+#novaMailComposer label{display:block;margin:10px 0;color:#9bdde9}
+#novaMailComposer input,#novaMailComposer textarea,#novaMailAccount{box-sizing:border-box;width:100%;background:#09131c;color:#e2f6ff;border:1px solid #356477;border-radius:6px;padding:10px}
+#novaMailAccount{width:auto}
+</style><style id="novaVoiceMailStyles">
+.novaVoiceMailBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.novaVoiceMailBar input{flex:1 1 230px;min-width:180px;background:#081824;color:#e1f7ff;border:1px solid #346174;border-radius:6px;padding:10px}
+#novaVoiceMailStatus{flex:1 1 100%;font-size:12px;color:#80d7e9}
+</style><style>
+#novaPermanentMedia label[role="button"],#novaIntegratedMediaLibrary label[role="button"]{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;}
+#novaPermanentMedia .novaMediaRow>label[role="button"]{border:1px solid #4c6880;border-radius:5px;padding:7px 12px;background:#183349;color:#e8f8ff;font:inherit;font-weight:600;}
+#novaPermanentMedia label[role="button"]:focus-visible,#novaIntegratedMediaLibrary label[role="button"]:focus-visible{outline:2px solid #75e3ff;outline-offset:2px;}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="brand">
+<h1>NOVA COMMAND CENTER</h1>
+<p>VOICE &amp; TEXT COMMAND CENTER UI - AMOMII HARDWARE CONTROLLER FOR RSR DIGITAL/ANALOG TRAINER</p>
+<div class="headerNovaControls">
+  <div class="buttonGrid">
+    <button class="control" onclick="openNovaSystemScreen()">NOVA SYSTEM</button>
+    <!-- NOVA HISTORY is now part of NOVA SYSTEM; retained hidden for legacy activity hooks. -->
+    <button class="control" type="button" id="novaHistoryNavButton" aria-controls="novaHudTicker" aria-expanded="false" hidden style="display:none!important">NOVA HISTORY</button>
+    <button class="control" onclick="openNovaCalendarScreen()">NOVA MAIL &amp; CALENDAR</button>
+    <button class="control" type="button" onclick="openNovaCameraScreen()">DESKTOP CAMERA</button>
+  </div>
+</div>
+</div>
+<div class="headerStatus">
+</div>
+
+</header>
+<div class="mainGrid novaSingleStack">
+<div class="novaTopStack">
+
+
+<div class="panel card novaUnifiedConsole">
+<div class="novaLeftHome">
+<div id="novaPermanentMedia" aria-label="NOVA permanent media workspace">
+  <div class="novaMediaNow" id="novaMediaNowCard"><strong>NOVA • NOW PLAYING</strong><span id="now">WELCOME TO NOVA!</span><div id="novaMediaVideoControls" aria-label="Video display controls"></div><section class="novaTopPlayback" aria-label="Universal media playback"><div class="novaMediaRow"><button id="prev" type="button">◀◀</button><button id="toggle" type="button">▶ PLAY / PAUSE</button><button id="stop" type="button">■ STOP</button><button id="next" type="button">▶▶</button></div><div class="novaMediaRow"><label for="volume">VOLUME</label><input id="volume" type="range" min="0" max="1" step=".01" value=".8"></div><input id="seek" type="range" min="0" max="100" value="0" aria-label="Playback progress"></section></div>
+  <div class="novaMediaSide" id="novaMediaLeft">
+    <section class="novaMediaBox"><h2>MEDIA LIBRARY</h2><input id="search" type="text" placeholder="Search songs, videos, YouTube..."><div class="novaMediaRow"><select id="filter" class="grow"><option value="all">ALL MEDIA</option><option value="music">MUSIC</option><option value="video">VIDEO</option><option value="youtube">YOUTUBE</option></select><button id="refresh" type="button">REFRESH</button></div><div class="novaMediaRow"><label id="addMusic" for="novaPermanentMusicFiles" role="button" tabindex="0">+ MUSIC</label><label id="addVideos" for="novaPermanentVideoFiles" role="button" tabindex="0">+ VIDEO</label><label id="addFolder" for="novaPermanentFolderFiles" role="button" tabindex="0">+ FOLDER</label></div><div class="novaMediaRow"><input id="ytLink" class="grow" type="text" placeholder="YouTube URL"><button id="addYt" type="button">+ YOUTUBE</button></div><div id="library" class="novaMediaList"></div></section>
+  </div>
+  <div class="novaMediaSide" id="novaMediaRight">
+    <section class="novaMediaBox novaCombinedPlaylist"><h2>PLAYLISTS</h2><div class="novaMediaRow"><input id="newName" class="grow" type="text" placeholder="New playlist name"><button id="create" type="button">+ CREATE</button></div><div id="playlistNames" class="novaMediaList novaPlaylistChoices" aria-label="Select playlist"></div><div class="novaPlaylistDivider"></div><h3>EDIT SELECTED PLAYLIST</h3><div class="novaMediaRow"><input id="rename" class="grow" type="text" placeholder="Playlist name"><button id="renameBtn" type="button">RENAME</button></div><div class="novaMediaRow"><span id="count" class="muted"></span><button id="clear" type="button">CLEAR</button><button id="deleteBtn" type="button">DELETE LIST</button></div><div id="tracks" class="novaMediaList novaPlaylistTracks"></div><p class="muted">▲ ▼ reorder · REMOVE keeps your original files</p></section>
+  </div>
+  <input id="novaPermanentMusicFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.opus" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+  <input id="novaPermanentVideoFiles" type="file" accept="video/*" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+  <input id="novaPermanentFolderFiles" type="file" webkitdirectory directory multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+</div>
+
+      <div id="novaIntegratedMediaLibrary" aria-label="NOVA Media Library">
+        <div class="novaMediaLibraryHeader">
+          <div class="novaMediaLibraryIdentity">
+            <div class="novaMediaLibraryEyebrow">NOVA MEDIA SYSTEM</div>
+            <div class="novaMediaLibraryTitle">MEDIA LIBRARY</div>
+          </div>
+          <label class="novaMediaLibraryAction" id="novaMediaAddMusic" for="novaPermanentMusicFiles" role="button" tabindex="0">ADD MUSIC</label>
+          <label class="novaMediaLibraryAction" id="novaMediaAddFolder" for="novaPermanentFolderFiles" role="button" tabindex="0">ADD FOLDER</label>
+          <button type="button" class="novaMediaLibraryAction" id="novaMediaLibraryClose" title="Close">×</button>
+        </div>
+        <div class="novaHubTabs">
+<button id="novaHubMusicTab" type="button">MUSIC PLAYLIST</button>
+<button id="novaHubVideoTab" type="button">VIDEO PLAYLIST</button>
+<button id="novaHubYouTubeTab" type="button">YOUTUBE PLAYLIST</button>
+</div>
+<div id="novaMediaLibraryNow">
+          <div id="novaMediaLibraryNowTitle">NO TRACK SELECTED</div>
+          <div id="novaMediaLibraryCount">0 TRACKS</div>
+        </div>
+        <div id="novaMediaLibraryList"></div>
+        <div id="novaIntegratedVideoLibrary" class="novaIntegratedMediaPage">
+          <div class="novaMediaPageToolbar">
+            <label class="novaMediaLibraryAction" id="novaAddVideosButton" for="videoFiles" role="button" tabindex="0">ADD VIDEOS</label>
+<button type="button" class="novaMediaLibraryAction" id="novaClearVideosButton">CLEAR VIDEO PLAYLIST</button>
+            <span id="novaVideoCount">0 VIDEOS</span>
+          </div>
+          <video id="videoPlayer" controls playsinline></video>
+          <div class="novaMediaPageControls">
+            <button type="button" onclick="previousVideo()">PREVIOUS</button>
+            <button type="button" onclick="toggleVideo()">PLAY / PAUSE</button>
+            <button type="button" onclick="stopVideo()">STOP</button>
+            <button type="button" onclick="nextVideo()">NEXT</button>
+          </div>
+          <label class="novaMediaVolumeLabel">VOLUME
+            <input id="videoVolume" type="range" min="0" max="1" step=".01" value=".8">
+          </label>
+          <div id="videoList" class="novaMediaVideoList"></div>
+        </div>
+
+        <div id="novaIntegratedYouTube" class="novaIntegratedMediaPage">
+          <div class="novaYouTubeRow">
+            <input id="youtubeInput" type="text" placeholder="Paste YouTube URL or video ID">
+            <button type="button" class="novaMediaLibraryAction" onclick="loadYouTube()">LOAD</button>
+          </div>
+          <div class="novaYouTubeFrameWrap">
+            <iframe id="youtubeFrame" src="" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="novaMediaPageControls">
+            <button type="button" onclick="youtubeCommand('playVideo')">PLAY</button>
+            <button type="button" onclick="youtubeCommand('pauseVideo')">PAUSE</button>
+            <button type="button" onclick="youtubeCommand('stopVideo')">STOP</button>
+          </div>
+<div class="novaYouTubePlaylistTools">
+<button type="button" class="novaMediaLibraryAction" id="novaSaveYouTubeButton">SAVE CURRENT</button>
+<button type="button" class="novaMediaLibraryAction" id="novaClearYouTubeButton">CLEAR PLAYLIST</button>
+</div>
+<div id="novaYouTubeSavedList"></div>
+        </div>
+
+      </div>
+      <div class="novaFutureField" aria-hidden="true">
+        <div class="novaScanBeam"></div>
+        <div class="novaHorizon novaHorizonOne"></div>
+        <div class="novaHorizon novaHorizonTwo"></div>
+        <div class="novaEnergyArc novaEnergyArcA"></div>
+        <div class="novaEnergyArc novaEnergyArcB"></div>
+        <div class="novaEnergyArc novaEnergyArcC"></div>
+        <div class="novaOrbitParticle novaOrbitParticle1"></div>
+        <div class="novaOrbitParticle novaOrbitParticle2"></div>
+        <div class="novaOrbitParticle novaOrbitParticle3"></div>
+        <div class="novaOrbitParticle novaOrbitParticle4"></div>
+        <div class="novaMusicSpectrum" id="novaMusicSpectrum" aria-hidden="true"></div>
+      </div>
+      <div id="novaPersistentTicker" aria-live="polite">
+        <div id="novaPersistentTickerTrack">NOVA SYSTEM ONLINE</div>
+      </div>
+<div id="novaCoreContainer">
+<div id="novaPedestal">
+<div id="novaThroneRing"></div>
+<div id="novaGlyphLayer"></div>
+<div id="novaConduits"></div>
+</div>
+<div id="novaOrb">
+<div class="novaOuterRing"></div>
+<div class="novaInnerRing"></div>
+<div class="novaIris"><div class="novaName novaIrisDashboard"><div id="novaIrisPrimary">NOVA</div><div id="novaIrisSecondary"></div>
+<div id="novaIrisResponse" aria-live="polite"></div></div></div>
+<div class="novaWaveform"></div>
+<div class="novaParticles"></div>
+<div class="novaMusicPulseRing" id="novaMusicPulseRing"></div>
+</div>
+</div>
+<div id="novaHybridVideoStage" aria-label="NOVA hybrid video display" hidden></div>
+<div id="novaHybridNowPlaying" aria-live="polite" hidden><span id="novaHybridTrackName"></span><button type="button" id="novaHybridBackOrb">RETURN TO ORB</button></div>
+<div id="novaLiveSpeechDisplay" aria-live="polite"></div>
+<div id="novaMusicInfoDisplay" aria-live="polite">
+  <div id="novaMusicInfoStatus"></div>
+  <div id="novaMusicInfoTitle"></div>
+  <div id="novaMusicInfoMeta"></div>
+</div>
+<div id="novaIntegratedMediaControls" aria-label="NOVA media controls">
+  <div id="novaMediaProgressWrap">
+    <div id="novaMediaProgressFill"></div>
+  </div>
+  <div class="novaMediaControlRow">
+    <button type="button" class="novaMediaGlyph" id="novaMediaPrev" title="Previous track">◀◀</button>
+    <button type="button" class="novaMediaGlyph novaMediaPlayGlyph" id="novaMediaPlayPause" title="Play / Pause">▶</button>
+    <button type="button" class="novaMediaGlyph" id="novaMediaNext" title="Next track">▶▶</button>
+  </div>
+</div>
+<div id="novaHudTicker" aria-live="polite">
+  <span id="novaIrisSpeechText">NOVA READY.</span>
+</div>
+</div>
+<div class="panelBody novaUnifiedBody">
+<div class="voiceStatus novaConsoleVoiceStatus"><span class="dot red" id="voiceDot"></span><span id="voiceText">VOICE OFF</span></div>
+
+<div class="commandRow mergedCommandRow novaConsoleCommandRow">
+    <button class="control good full" id="voiceButton" onclick="toggleVoice()">TALK TO NOVA</button>
+<input autocomplete="off" id="commandInput" placeholder="Enter commands for NOVA." type="text"/>
+<button class="control primary" onclick="sendManualCommand()">SEND TO NOVA</button>
+</div>
+
+</div>
+</div>
+
+
+
+<div id="novaInternalResponseStores" style="display:none">
+  <div id="lastHeard"></div>
+  <div id="console"></div>
+</div>
+<div class="history" id="commandHistory" style="display:none"></div>
+</div>
+<div class="novaPanelStack">
+
+
+
+<div class="panel mediaPanel startExpandedPanel" id="novaCalendarPanelSource" style="display:none">
+<div class="panelHeader">NOVA MAIL &amp; CALENDAR</div>
+<div class="panelBody">
+<div class="novaVoiceMailBar" aria-label="NOVA mail and calendar voice commands">
+ <button type="button" class="control" id="novaVoiceMailButton" onclick="novaVoiceMailListen()">🎙 TALK TO NOVA MAIL</button>
+ <input id="novaVoiceMailInput" type="text" placeholder="Example: show inbox or draft email to name@example.com" aria-label="NOVA mail command">
+ <button type="button" class="control" onclick="novaVoiceMailExecute()">RUN COMMAND</button>
+ <span id="novaVoiceMailStatus" role="status" aria-live="polite">Voice and text commands ready.</span>
+</div>
+<div class="novaMailTabs" role="group" aria-label="Mail and calendar views">
+<button type="button" class="control primary" id="novaMailTabCalendar" onclick="novaMailShow('calendar')">CALENDAR</button>
+<button type="button" class="control" id="novaMailTabInbox" onclick="novaMailShow('inbox')">INBOX</button>
+<button type="button" class="control" id="novaMailTabCompose" onclick="novaMailShow('compose')">COMPOSE</button>
+<button type="button" class="control" id="novaMailTabSent" onclick="novaMailShow('sent')">SENT</button>
+<button type="button" class="control" id="novaMailTabDrafts" onclick="novaMailShow('drafts')">DRAFTS</button>
+</div>
+<div id="novaCalendarContent">
+<div class="calendarAccountBar">
+<div class="calendarAccountStatus">
+<span class="dot yellow" id="calendarAccountDot"></span>
+<span id="calendarAccountText">LOCAL CALENDAR • OUTLOOK READY</span>
+</div>
+<button class="control" type="button" onclick="novaOutlookConnect('personal')">CONNECT PERSONAL OUTLOOK</button>
+<button class="control" type="button" onclick="novaOutlookConnect('school')">CONNECT SCHOOL OUTLOOK</button>
+<button class="control" type="button" onclick="novaOutlookRefresh()">SYNC OUTLOOK</button>
+<button class="control" type="button" onclick="novaOutlookDisconnect()">DISCONNECT OUTLOOK</button>
+</div>
+<div class="calendarToolbar">
+<div class="calendarToolbarGroup">
+<button class="control primary" onclick="calendarToday()">TODAY</button>
+<button class="control good" onclick="openCalendarEditor()">+ NEW EVENT</button>
+<button class="control" onclick="refreshCalendar()">REFRESH</button>
+</div>
+<div class="calendarToolbarGroup">
+<button class="control" id="calendarViewDay" onclick="setCalendarView('day')">DAY</button>
+<button class="control" id="calendarViewWeek" onclick="setCalendarView('week')">WEEK</button>
+<button class="control active" id="calendarViewMonth" onclick="setCalendarView('month')">MONTH</button>
+<button class="control" id="calendarViewAgenda" onclick="setCalendarView('agenda')">AGENDA</button>
+</div>
+</div>
+<div class="calendarHeader">
+<button onclick="changeCalendarPeriod(-1)">‹</button>
+<div class="calendarMonth" id="calendarMonth"></div>
+<button onclick="changeCalendarPeriod(1)">›</button>
+</div>
+<div class="calendarGrid" id="calendarGrid"></div>
+<div class="eventList" id="eventList"></div>
+<div class="mediaControls">
+<button class="control primary" onclick="voiceAddEvent()">ADD EVENT BY VOICE</button>
+<button class="control" onclick="speakTodaysEvents()">READ TODAY</button>
+</div>
+</div>
+<div id="novaMailContent" hidden>
+ <div class="novaMailToolbar">
+ <label>OUTLOOK ACCOUNT <select id="novaMailAccount"><option value="personal">PERSONAL</option><option value="school">SCHOOL</option></select></label>
+ <button class="control" type="button" onclick="novaMailRefresh()">REFRESH MAIL</button>
+ <span id="novaMailStatus" role="status">Connect your Outlook account in Calendar first.</span>
+ </div>
+ <div id="novaMailList" class="novaMailList"></div>
+ <div id="novaMailReader" hidden><h3 id="novaMailReaderSubject"></h3><p id="novaMailReaderMeta"></p><pre id="novaMailReaderBody"></pre>
+ <div class="novaMailActions">
+ <button type="button" class="control" onclick="novaMailReply()">REPLY</button>
+ <button type="button" class="control" onclick="novaMailForward()">FORWARD</button>
+ <button type="button" class="control" onclick="novaMailArchive()">ARCHIVE</button>
+ <button type="button" class="control" onclick="novaMailDelete()">DELETE</button>
+ </div>
+ </div>
+ <div id="novaMailComposer" hidden>
+ <label>TO <input id="novaMailTo" type="email" placeholder="recipient@example.com"></label>
+ <label>SUBJECT <input id="novaMailSubject" type="text" placeholder="Subject"></label>
+ <label>MESSAGE <textarea id="novaMailBody" rows="9" placeholder="Write your email..."></textarea></label>
+ <div class="novaMailActions">
+ <button type="button" class="control" onclick="novaMailSaveDraft()">SAVE DRAFT</button>
+ <button type="button" class="control" id="novaMailDiscardDraft" onclick="novaMailDiscardDraft()" hidden>DISCARD DRAFT</button>
+ <button type="button" class="control primary" onclick="novaMailSend()">REVIEW &amp; SEND</button>
+ </div></div>
+</div>
+</div>
+</div>
+<div class="calendarModal" id="calendarModal" onclick="calendarModalBackdrop(event)">
+<div aria-labelledby="calendarEditorTitle" aria-modal="true" class="calendarEditor" role="dialog">
+<div class="panelHeader" id="calendarEditorTitle">NEW CALENDAR EVENT</div>
+<div class="calendarEditorBody">
+<input id="calendarEventId" type="hidden"/>
+<label>
+          TITLE
+          <input id="calendarEventTitle" placeholder="Event title" type="text"/>
+</label>
+<div class="calendarEditorRow">
+<label>
+            DATE
+            <input id="calendarEventDate" type="date"/>
+</label>
+<label>
+            START TIME
+            <input id="calendarEventTime" type="time"/>
+</label>
+</div>
+<div class="calendarEditorRow">
+<label>
+            END TIME
+            <input id="calendarEventEndTime" type="time"/>
+</label>
+<label>
+            CALENDAR
+            <select id="calendarEventCalendar" aria-label="Event calendar"><option value="local">NOVA LOCAL</option></select>
+</label>
+</div>
+<label>
+          NOTES
+          <textarea id="calendarEventNotes" placeholder="Notes"></textarea>
+</label>
+<div class="calendarEditorActions">
+<div>
+<button class="control danger" id="calendarDeleteButton" onclick="deleteCalendarEventFromEditor()" style="display:none">DELETE</button>
+</div>
+<div>
+<button class="control" onclick="closeCalendarEditor()">CANCEL</button>
+<button class="control primary" onclick="saveCalendarEventFromEditor()">SAVE EVENT</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="panel mediaPanel startExpandedPanel">
+
+<div id="novaMediaCompatibilityHost" aria-hidden="true" style="display:none !important">
+<audio controls="" id="audioPlayer"></audio>
+<input accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.webm" hidden="" id="musicFiles" multiple="" onchange="handleMusicFiles(event)" type="file"/>
+<input accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus,.webm" directory="" hidden="" id="musicFolderFallback" multiple="" type="file" webkitdirectory=""/>
+<div class="mediaList" id="musicList"><input id="videoFiles" type="file" accept="video/*" multiple hidden>
+</div>
+<div class="musicDropZone" id="musicDropZone">
+          DRAG &amp; DROP MUSIC FILES OR A MUSIC FOLDER HERE
+        </div>
+<input id="musicVolume" max="1" min="0" step=".01" style="width:100%" type="range" value=".8"/>
+<span class="voiceSubtitle" id="musicCount">0 tracks</span>
+<div class="musicFolderStatus" id="musicPlaylistStatus">PLAYLIST: CHECKING...</div>
+<div class="musicFolderStatus" id="musicFolderStatus">NO MUSIC FOLDER LINKED</div>
+</div>
+</div>
+
+<div class="panel card cameraMonitor startExpandedPanel" id="novaCameraPanelSource" style="display:block">
+<div class="panelHeader">DESKTOP CAMERA MONITOR</div>
+<div class="panelBody">
+<div class="cameraViewport" id="cameraViewport">
+<video autoplay="" id="desktopCameraVideo" muted="" playsinline=""></video>
+<div class="cameraPlaceholder" id="cameraPlaceholder">CAMERA OFFLINE</div>
+</div>
+<select aria-label="Desktop camera selector" class="cameraSelect" id="desktopCameraSelect">
+<option value="">DEFAULT CAMERA</option>
+</select>
+<div class="cameraControls">
+<button class="control good" onclick="startDesktopCamera()">START CAMERA</button>
+<button class="control danger" onclick="stopDesktopCamera()">STOP CAMERA</button>
+<button class="control" onclick="snapshotDesktopCamera()">SNAPSHOT</button>
+<button class="control danger" id="cameraRecordButton" onclick="toggleDesktopCameraRecording()">RECORD</button>
+<button class="control primary full" onclick="fullscreenDesktopCamera()">FULL SCREEN WINDOW</button>
+</div>
+<div class="cameraStatusRow"><span class="dot red" id="cameraStatusDot"></span><span id="cameraStatusText">CAMERA OFFLINE</span></div>
+<canvas class="cameraSnapshot" id="desktopCameraSnapshot"></canvas>
+</div>
+</div>
+
+<div class="panel card">
+<div class="panelHeader">NOVA BROWSER</div>
+<div class="panelBody">
+<div class="browserSearchRow">
+<input autocomplete="off" id="novaGoogleSearch" placeholder="Search Google or enter a website..." type="text"/>
+<button class="control primary" onclick="novaBrowserGo()" type="button">GO</button>
+<button class="control" onclick="startNovaBrowserVoiceSearch()" type="button">🎙 VOICE</button>
+</div>
+<div class="buttonGrid browserQuickLaunch">
+<button class="control primary" onclick="openNovaBrowserPage('https://www.google.com/')" type="button">GOOGLE</button>
+<button class="control" onclick="openNovaBrowserPage('https://mail.google.com/')" type="button">GMAIL</button>
+<button class="control" onclick="openNovaBrowserPage('https://www.youtube.com/')" type="button">YOUTUBE</button>
+<button class="control" onclick="openNovaBrowserPage('https://maps.google.com/')" type="button">MAPS</button>
+<button class="control" onclick="openNovaBrowserPage('https://drive.google.com/')" type="button">DRIVE</button>
+<button class="control" onclick="addNovaBookmark()" type="button">+ BOOKMARK</button>
+</div>
+<div class="browserHint">
+        OPENS IN A REAL BROWSER WINDOW • GOOGLE LOGIN + NORMAL BROWSER BOOKMARKS WORK THERE
+      </div>
+<div class="panelSubHeader" style="margin-top:10px">NOVA BOOKMARKS</div>
+<div class="novaBookmarkList" id="novaBookmarkList"></div>
+<div class="browserHint">
+        VOICE: “SEARCH GOOGLE FOR ARDUINO MEGA” • “OPEN GOOGLE” • “OPEN GMAIL” • “OPEN YOUTUBE”
+      </div>
+</div>
+</div>
+<div class="panel card">
+<div class="panelHeader controllerHeader">
+<span>AMOMII HARDWARE CONTROLLER</span>
+<div class="connectionStatus">
+<span class="dot red" id="connectionDot"></span>
+<span id="connectionText">DISCONNECTED</span>
+</div>
+</div>
+<div class="panelBody collapsed">
+<div class="buttonGrid">
+<button class="control primary full" id="connectionButton" onclick="toggleConnection()">CONNECT</button>
+<button class="control full" id="boardLedButton" onclick="toggleBoardLed()">LED</button>
+<button class="control" onclick="sendCloudCommand('help')">HELP</button>
+<button class="control" onclick="stopBoard()">STOP</button>
+<button class="control warn" onclick="sendCloudCommand('blink 5')">BLINK 5</button>
+<button class="control warn" onclick="sendCloudCommand('sos')">SOS</button>
+</div>
+<div class="panelSection controllerSystemPanel">
+<div class="panelSubHeader systemCollapseHeader" onclick="toggleSystemPanel(this)">
+<span>SYSTEM</span>
+<span class="collapseArrow">▸</span>
+</div>
+<div class="systemCollapseBody collapsed">
+<div class="systemActionRow">
+<button class="control" onclick="sendCloudCommand('status')">STATUS</button>
+<button class="control" onclick="runSystemTest()">RUN SYSTEM TEST</button>
+</div>
+<div class="statList">
+<div class="stat"><span>Board</span><span>AMOMII ONE</span></div>
+<div class="stat"><span>Connection</span><span id="statusConnection">OFFLINE</span></div>
+<div class="stat"><span>System</span><span id="statusSystem">READY</span></div>
+<div class="stat"><span>LED</span><span id="statusLed">UNKNOWN</span></div>
+<div class="stat"><span>Blinking</span><span id="statusBlinking">NO</span></div>
+<div class="stat"><span>Blink speed</span><span id="statusBlinkSpeed">—</span></div>
+<div class="stat"><span>Commands</span><span id="statusCommands">0</span></div>
+<div class="stat"><span>Uptime</span><span id="uptime">00:00:00</span></div>
+</div>
+<div class="testGrid systemTestGrid">
+<div class="testItem"><span>Serial</span><span class="testValue pending" id="testSerial">—</span></div>
+<div class="testItem"><span>LED</span><span class="testValue pending" id="testLed">—</span></div>
+<div class="testItem"><span>Timing</span><span class="testValue pending" id="testTiming">—</span></div>
+<div class="testItem"><span>Memory</span><span class="testValue pending" id="testMemory">—</span></div>
+<div class="testItem"><span>Commands</span><span class="testValue pending" id="testCommands">—</span></div>
+<div class="testItem"><span>System</span><span class="testValue pending" id="testSystem">—</span></div>
+</div>
+<div class="testResult" id="testResult">NOT RUN</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="panel card rsrTrainerController">
+<div class="panelHeader">RSR TRAINER ONE CONTROLLER</div>
+<div class="panelBody">
+<div class="buttonGrid">
+<button aria-pressed="false" class="control" id="trainerLedButton0" onclick="toggleTrainerLed(0)">LED 0</button>
+<button aria-pressed="false" class="control" id="trainerLedButton1" onclick="toggleTrainerLed(1)">LED 1</button>
+<button aria-pressed="false" class="control" id="trainerLedButton2" onclick="toggleTrainerLed(2)">LED 2</button>
+<button aria-pressed="false" class="control" id="trainerLedButton3" onclick="toggleTrainerLed(3)">LED 3</button>
+<button aria-pressed="false" class="control" id="trainerLedButton4" onclick="toggleTrainerLed(4)">LED 4</button>
+<button aria-pressed="false" class="control" id="trainerLedButton5" onclick="toggleTrainerLed(5)">LED 5</button>
+<button aria-pressed="false" class="control" id="trainerLedButton6" onclick="toggleTrainerLed(6)">LED 6</button>
+<button aria-pressed="false" class="control" id="trainerLedButton7" onclick="toggleTrainerLed(7)">LED 7</button>
+</div>
+<div class="panelSection">
+<div class="panelSubHeader">TRAINER COMMANDS</div>
+<div class="buttonGrid">
+<button aria-pressed="false" class="control" id="trainerAllButton" onclick="toggleTrainerAll()">ALL ON</button>
+<button class="control warn" onclick="trainerBlink()">BLINK</button>
+<button class="control warn" onclick="trainerSOS()">SOS</button>
+<button class="control warn" onclick="trainerMorse()">MORSE</button>
+</div>
+</div>
+<div class="panelSection rsrPhysicalInputs">
+<div class="panelSubHeader">PHYSICAL INPUTS</div>
+<div class="rsrInputGrid">
+<div class="rsrInputIndicator" id="rsrSwitchIndicator0">
+<span>SWITCH 0</span>
+<span class="rsrInputState" id="rsrSwitchState0">UNKNOWN</span>
+</div>
+</div>
+</div>
+<div class="panelSection rsrPatternControls">
+<div class="panelSubHeader">LIGHT PATTERNS</div>
+<div class="rsrPatternGrid">
+<button class="control trainerPatternButton" data-pattern="KNIGHT RIDER" onclick="startTrainerPatternUI('knight','KNIGHT RIDER',this)">KNIGHT RIDER</button>
+<button class="control trainerPatternButton" data-pattern="CHASE" onclick="startTrainerPatternUI('chase','CHASE',this)">CHASE</button>
+<button class="control trainerPatternButton" data-pattern="REVERSE CHASE" onclick="startTrainerPatternUI('reverse','REVERSE CHASE',this)">REVERSE CHASE</button>
+<button class="control trainerPatternButton" data-pattern="CENTER OUT" onclick="startTrainerPatternUI('center out','CENTER OUT',this)">CENTER OUT</button>
+<button class="control trainerPatternButton" data-pattern="OUTSIDE IN" onclick="startTrainerPatternUI('outside in','OUTSIDE IN',this)">OUTSIDE IN</button>
+<button class="control trainerPatternButton" data-pattern="ALTERNATE" onclick="startTrainerPatternUI('alternate','ALTERNATE',this)">ALTERNATE</button>
+<button class="control trainerPatternButton" data-pattern="FILL" onclick="startTrainerPatternUI('fill','FILL',this)">FILL</button>
+<button class="control trainerPatternButton" data-pattern="WAVE" onclick="startTrainerPatternUI('wave','WAVE',this)">WAVE</button>
+<button class="control trainerPatternButton" data-pattern="POLICE" onclick="startTrainerPatternUI('police','POLICE',this)">POLICE</button>
+<button class="control trainerPatternButton" data-pattern="STROBE" onclick="startTrainerPatternUI('strobe','STROBE',this)">STROBE</button>
+<button class="control danger full" onclick="stopTrainerSystem()">STOP RSR TRAINER</button>
+</div>
+</div>
+<div class="panelSection rsrSystemPanel">
+<div class="panelSubHeader systemCollapseHeader" onclick="toggleSystemPanel(this)">
+<span>RSR TRAINER SYSTEM</span>
+<span class="collapseArrow">▸</span>
+</div>
+<div class="systemCollapseBody collapsed">
+<div class="systemActionRow">
+<button class="control primary" onclick="requestTrainerStatus()">STATUS</button>
+<button class="control good" onclick="runTrainerTest()">RUN TEST</button>
+</div>
+<div class="statList rsrPatternStatus">
+<div class="stat"><span>Trainer</span><span id="rsrStatus">READY</span></div>
+<div class="stat"><span>LEDs</span><span>8</span></div>
+<div class="stat"><span>Active Pattern</span><span id="rsrPatternName">NONE</span></div>
+<div class="stat"><span>Pattern State</span><span id="rsrPatternState">STOPPED</span></div>
+<div class="stat"><span>Pattern Speed</span><span id="rsrPatternSpeed">150 ms</span></div>
+<div class="stat"><span>Test</span><span id="rsrTestResult">NOT RUN</span></div>
+</div>
+</div>
+</div>
+</div>
+</div><div class="panel card">
+<div class="panelHeader">PORTABLE TRAINER CONTROLLER</div>
+<div class="panelBody"><div class="browserHint">CONTROLLER RESERVED — COMING NEXT</div></div>
+</div>
+</div>
+</div>
+</div>
+<script>
+/* ============================================================
+   NOVA COMMAND CENTER
+   Central Assistant + Device + Media + Calendar Architecture
+   ============================================================ */
+
+
+/* ============================================================
+   IDENTITY
+   ============================================================ */
+
+const BOARD_NAME = "AMOMII ONE";
+
+let assistantName =
+  localStorage.getItem("amomiiAssistantName") || "NOVA";
+
+let userName =
+  localStorage.getItem("amomiiUserName") || "DangeRuss";
+
+let awaitingUserName = false;
+let awaitingAssistantName = false;
+let awaitingEvent = false;
+
+
+/* ============================================================
+   SERIAL
+   ============================================================ */
+
+let port = null;
+let reader = null;
+let writer = null;
+let keepReading = false;
+
+let commandCount = 0;
+
+const BAUD_RATE = 9600;
+
+
+/* ============================================================
+   VOICE
+   ============================================================ */
+
+let recognition = null;
+let recognitionRunning = false;
+let recognitionStarting = false;
+let recognitionWatchdog = null;
+let voiceGeneration = 0;
+let speechGeneration = 0;
+let speechWatchdog = null;
+let restartingRecognition = false;
+let voiceEnabled = false;
+
+let isSpeaking = false;
+let speechQueue = [];
+
+let resumeRecognitionTimer = null;
+let recognitionCooldownTimer = null;
+
+let lastVoiceCommand = "";
+
+let SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+const speechSupported =
+  "speechSynthesis" in window &&
+  !!SpeechRecognition;
+
+/* ============================================================
+   SYSTEM TEST
+   ============================================================ */
+
+let systemTestState = {
+  active:false,
+  serial:null,
+  led:null,
+  timing:null,
+  memory:null,
+  commands:null,
+  system:null
+};
+
+
+
+
+/* ============================================================
+   UPTIME
+   ============================================================ */
+
+const startupTime = Date.now();
+
+
+/* ============================================================
+   DOM
+   ============================================================ */
+
+const consoleEl =
+  document.getElementById("console");
+
+const commandInput =
+  document.getElementById("commandInput");
+
+const lastHeardEl =
+  document.getElementById("lastHeard");
+
+
+/* ============================================================
+   INITIALIZATION
+   ============================================================ */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+  updateIdentityUI();
+  initializeVoice();
+  initializeMedia();
+  renderCalendar();
+  updateUptime();
+
+  log(
+    `Command Center initialized.`,
+    "system"
+  );
+
+  if(!("serial" in navigator)){
+    log(
+      "Web Serial is not available in this browser.",
+      "warning"
+    );
+  }
+
+  if(!speechSupported){
+    log(
+      "Web Speech recognition is not available.",
+      "warning"
+    );
+  }
+
+});
+
+
+/* ============================================================
+   LOGGING
+   ============================================================ */
+
+function timestamp(){
+
+  return new Date().toLocaleTimeString();
+
+}
+
+
+
+const novaTickerQueue=[];
+let novaTickerBusy=false;
+let novaTickerLastQueued="";
+let novaSystemStreamRow=0;
+
+const novaReadableStreamQueue=[];
+let novaReadableStreamBusy=false;
+let novaReadableStreamLast='';
+function novaQueueResponse(message){
+  const clean=String(message||'').replace(/\s+/g,' ').trim();
+  if(!clean || clean===novaReadableStreamLast)return;
+  novaReadableStreamLast=clean;
+  setTimeout(()=>{if(novaReadableStreamLast===clean)novaReadableStreamLast='';},150);
+  // Limit the backlog: old status messages should not bury fresh voice commands.
+  if(novaReadableStreamQueue.length>=8)novaReadableStreamQueue.shift();
+  novaReadableStreamQueue.push(clean);
+  novaReadableStreamNext();
+}
+function novaReadableStreamNext(){
+  if(novaReadableStreamBusy || !novaReadableStreamQueue.length)return;
+  const home=document.querySelector('.novaUnifiedConsole .novaLeftHome');
+  if(!home){novaReadableStreamQueue.length=0;return;}
+  let lane=document.getElementById('novaReadableVoiceOverlay');
+  if(!lane){
+    lane=document.createElement('div');
+    lane.id='novaReadableVoiceOverlay';
+    lane.setAttribute('aria-live','off');
+    home.appendChild(lane);
+  }
+  novaReadableStreamBusy=true;
+  const message=novaReadableStreamQueue.shift();
+  const line=document.createElement('div');
+  line.className='novaReadableFloatingLine';
+  line.textContent=message;
+  // Keep the regular upward scroll; media mode adds a randomly chosen accent.
+  if(document.body.classList.contains('novaElectricMediaMode')){
+    const effects=['novaMediaFlash','novaMediaGlitch','novaMediaRainbow','novaMediaPulse','novaMediaJitter'];
+    line.classList.add(effects[Math.floor(Math.random()*effects.length)]);
+    line.style.setProperty('--nova-effect-delay',(Math.random()*.55).toFixed(2)+'s');
+  }
+  const height=Math.max(250,home.clientHeight);
+  line.style.setProperty('--nova-travel',`${-Math.round(height*.95)}px`);
+  lane.appendChild(line);
+  setTimeout(()=>{novaReadableStreamBusy=false;novaReadableStreamNext();},1000);
+  setTimeout(()=>line.remove(),12500);
+}
+
+function novaLaunchSystemStream(message){
+  const lane=document.getElementById("novaHudTicker");
+  if(!lane)return;
+
+  const item=document.createElement("div");
+  item.className="novaSystemStreamMessage";
+
+  const now=new Date();
+  const stamp=now.toLocaleTimeString(undefined,{
+    hour:"numeric",
+    minute:"2-digit",
+    second:"2-digit"
+  });
+
+  item.textContent=`[${stamp}] ${message}`;
+  lane.appendChild(item);
+
+  requestAnimationFrame(()=>{
+    const laneWidth=Math.max(300,lane.clientWidth);
+    const laneHeight=Math.max(220,lane.clientHeight);
+    const textWidth=Math.max(80,item.scrollWidth);
+    const textHeight=Math.max(10,item.scrollHeight);
+
+    /*
+      Rotate messages through the full height.
+      New messages begin lower and sweep toward different upper levels.
+    */
+    const rows=8;
+    const row=novaSystemStreamRow++ % rows;
+    const startY=Math.max(
+      8,
+      laneHeight-textHeight-12-(row*4)
+    );
+    const endY=Math.max(
+      8,
+      12+(row*((laneHeight-textHeight-24)/(rows-1)))
+    );
+
+    const duration=Math.max(
+      2100,
+      Math.min(
+        3900,
+        1900+(textWidth*.72)
+      )
+    );
+
+    const animation=item.animate(
+      [
+        {
+          transform:`translate3d(${laneWidth+24}px,${startY}px,0)`,
+          opacity:0
+        },
+        {
+          offset:.05,
+          opacity:.90
+        },
+        {
+          offset:.92,
+          opacity:.90
+        },
+        {
+          transform:`translate3d(${-textWidth-24}px,${endY}px,0)`,
+          opacity:0
+        }
+      ],
+      {
+        duration,
+        easing:"linear",
+        fill:"forwards"
+      }
+    );
+
+    let removed=false;
+    const cleanup=()=>{
+      if(removed)return;
+      removed=true;
+      try{item.remove();}catch(e){}
+    };
+
+    animation.onfinish=cleanup;
+    setTimeout(cleanup,duration+350);
+  });
+}
+
+/* Compatibility for older NOVA code paths. */
+function novaRunNextResponse(){}
+
+
+
+const novaPersistentTickerQueue=[];
+let novaPersistentTickerRunning=false;
+let novaPersistentTickerLast="";
+
+function novaPersistentTickerPush(message){
+  // A single stream owns the visible overlay. Avoid duplicate messages.
+}
+
+/* Legacy compatibility — no horizontal queue is needed now. */
+function novaPersistentTickerNext(){}
+
+let novaLastLoggedEvent={message:null,type:null,time:0};
+function log(message, type="system"){
+  const now=Date.now();
+  if(novaLastLoggedEvent.message===String(message) && novaLastLoggedEvent.type===type && now-novaLastLoggedEvent.time<900)return;
+  novaLastLoggedEvent={message:String(message),type,time:now};
+  novaCaptureEvent(message,type);
+  novaPersistentTickerPush(message);
+
+
+  const line =
+    document.createElement("div");
+
+  line.className =
+    `consoleLine ${type}`;
+
+  line.textContent =
+    `[${timestamp()}] ${message}`;
+
+  consoleEl.appendChild(line);
+
+  consoleEl.scrollTop =
+    consoleEl.scrollHeight;
+
+  if(type === "voice") novaQueueResponse(message);
+
+}
+
+
+function addHistory(command){
+
+  const history =
+    document.getElementById("commandHistory");
+
+  const item =
+    document.createElement("div");
+
+  item.className =
+    "historyItem";
+
+  item.innerHTML =
+    `<span class="time">${timestamp()}</span>
+     <span class="cmd">${escapeHtml(command)}</span>`;
+
+  history.prepend(item);
+
+  while(history.children.length > 30){
+    history.removeChild(
+      history.lastChild
+    );
+  }
+
+}
+
+
+function escapeHtml(text){
+
+  return String(text)
+    .replaceAll("&","&amp;")
+    .replaceAll("<","&lt;")
+    .replaceAll(">","&gt;")
+    .replaceAll('"',"&quot;")
+    .replaceAll("'","&#039;");
+
+}
+
+
+/* ============================================================
+   IDENTITY UI
+   ============================================================ */
+
+function updateIdentityUI(){
+
+  const safeText = (id,value) => {
+    const element =
+      document.getElementById(id);
+
+    if(element){
+      element.textContent = value;
+    }
+  };
+
+  safeText(
+    "assistantName",
+    assistantName
+  );
+
+  safeText(
+    "userName",
+    userName
+  );
+
+  safeText(
+    "profileAssistantName",
+    assistantName
+  );
+
+  safeText(
+    "profileUserName",
+    userName
+  );
+
+  safeText(
+    "voiceEngineName",
+    assistantName
+  );
+
+}
+
+
+/* ============================================================
+   USER NAME
+   ============================================================ */
+
+function setUserName(name){
+
+  name =
+    cleanName(name);
+
+  if(!name){
+    return;
+  }
+
+  userName = name;
+
+  localStorage.setItem(
+    "amomiiUserName",
+    userName
+  );
+
+  awaitingUserName = false;
+
+  updateIdentityUI();
+
+  log(
+    `User name set to ${userName}.`,
+    "success"
+  );
+
+  speak(
+    `Nice to meet you, ${userName}.`
+  );
+
+}
+
+
+function cleanName(name){
+
+  return String(name)
+    .replace(
+      /^(my name is|call me|i am|i'm)\s+/i,
+      ""
+    )
+    .replace(/[.!?,]+$/,"")
+    .trim()
+    .slice(0,40);
+
+}
+
+
+/* ============================================================
+   ASSISTANT NAME
+   ============================================================ */
+
+function setAssistantName(name){
+
+  name =
+    String(name)
+      .replace(
+        /^(your name is|call yourself|call you|i want to call you|i'll call you)\s+/i,
+        ""
+      )
+      .replace(/[.!?,]+$/,"")
+      .trim()
+      .slice(0,30);
+
+  if(!name){
+    return;
+  }
+
+  assistantName = name;
+
+  localStorage.setItem(
+    "amomiiAssistantName",
+    assistantName
+  );
+
+  awaitingAssistantName = false;
+
+  updateIdentityUI();
+
+  log(
+    `Assistant renamed to ${assistantName}.`,
+    "success"
+  );
+
+  speak(
+    `Got it. You can call me ${assistantName}.`
+  );
+
+}
+
+
+
+/* NOVA hardware/control system moved to nova-hardware.js */
+
+/* ============================================================
+   VOICE INITIALIZATION
+   ============================================================ */
+
+
+function novaSetSystemVisualState(state,enabled){
+  const panel=document.querySelector(".novaUnifiedConsole");
+  if(!panel)return;
+
+  const className=
+    state==="listening"
+      ? "novaSystemListening"
+      : state==="speaking"
+        ? "novaSystemSpeaking"
+        : "";
+
+  if(!className)return;
+  panel.classList.toggle(className,!!enabled);
+}
+
+function voiceFailure(message){
+  clearTimeout(recognitionWatchdog);
+  clearTimeout(resumeRecognitionTimer);
+  recognitionStarting = recognitionRunning = restartingRecognition = false;
+  voiceEnabled = false;
+  const old = recognition;
+  recognition = null;
+  if(old) { try { old.abort(); } catch(e) {} }
+  novaSetSystemVisualState("listening",false);
+  updateVoiceUI();
+  document.getElementById("voiceText").textContent = message;
+  console.warn("NOVA voice:", message);
+  log(message,"warning");
+}
+
+function initializeVoice(){
+  if(!speechSupported) return;
+  const engine = new SpeechRecognition();
+  recognition = engine;
+  engine.continuous = false;
+  engine.interimResults = false;
+  engine.lang = "en-US";
+  engine.maxAlternatives = 1;
+  engine.onstart = () => {
+    if(recognition !== engine) return;
+    clearTimeout(recognitionWatchdog);
+    recognitionStarting = false;
+    recognitionRunning = true;
+    novaSetSystemVisualState("listening",true);
+    updateVoiceUI();
+    const el=document.getElementById("recognitionState");
+    if(el) el.textContent="LISTENING";
+  };
+  engine.onend = () => {
+    if(recognition !== engine) return;
+    clearTimeout(recognitionWatchdog);
+    recognitionStarting = recognitionRunning = false;
+    novaSetSystemVisualState("listening",false);
+    if(voiceEnabled && !isSpeaking) scheduleRecognitionRestart();
+  };
+  engine.onerror = event => {
+    if(recognition !== engine) return;
+    clearTimeout(recognitionWatchdog);
+    recognitionStarting = recognitionRunning = false;
+    novaSetSystemVisualState("listening",false);
+    if(event.error !== "no-speech" && event.error !== "aborted") {
+      voiceFailure("VOICE ERROR: " + event.error);
+    }
+  };
+  engine.onresult = event => {
+    if(recognition !== engine || isSpeaking || !voiceEnabled) return;
+    for(let i=event.resultIndex;i<event.results.length;i++){
+      const result=event.results[i];
+      if(!result || !result.isFinal || !result[0]) continue;
+      const transcript=result[0].transcript.trim();
+      if(transcript) handleVoiceInput(transcript);
+    }
+  };
+}
+
+/* ============================================================
+   VOICE CONTROL
+   ============================================================ */
+
+function toggleVoice(){
+
+  if(!speechSupported){
+
+    log(
+      "Voice recognition is not supported.",
+      "error"
+    );
+
+    return;
+  }
+
+  if(voiceEnabled){
+
+    stopVoice();
+
+  }else{
+
+    startVoice();
+
+  }
+
+}
+
+
+function startVoice(){
+  clearTimeout(recognitionCooldownTimer);
+  clearTimeout(resumeRecognitionTimer);
+  clearTimeout(recognitionWatchdog);
+  clearTimeout(speechWatchdog);
+  voiceGeneration++;
+  speechGeneration++;
+  const old=recognition;
+  recognition=null;
+  if(old){try{old.abort();}catch(e){}}
+  speechQueue.length=0;
+  isSpeaking=false;
+  try{speechSynthesis.cancel();}catch(e){}
+  novaEndLiveSpeech();
+  novaSetSystemVisualState("speaking",false);
+  recognitionStarting=recognitionRunning=restartingRecognition=false;
+  voiceEnabled=true;
+  awaitingUserName=false;
+  updateVoiceUI();
+  startRecognition();
+}
+
+function stopVoice(){
+  voiceEnabled=false;
+  voiceGeneration++;
+  clearTimeout(resumeRecognitionTimer);
+  clearTimeout(recognitionCooldownTimer);
+  clearTimeout(recognitionWatchdog);
+  const old=recognition;
+  recognition=null;
+  recognitionStarting=recognitionRunning=restartingRecognition=false;
+  if(old){try{old.abort();}catch(e){}}
+  novaSetSystemVisualState("listening",false);
+  updateVoiceUI();
+  log("Voice control disabled.","voice");
+}
+
+function updateVoiceUI(){
+
+  const button =
+    document.getElementById(
+      "voiceButton"
+    );
+
+  const dot =
+    document.getElementById(
+      "voiceDot"
+    );
+
+  const text =
+    document.getElementById(
+      "voiceText"
+    );
+
+  const profile =
+    document.getElementById(
+      "profileVoice"
+    );
+
+  if(voiceEnabled){
+
+    button.textContent =
+      "STOP VOICE";
+
+    button.className =
+      "control danger full";
+
+    dot.className =
+      "dot green";
+
+    text.textContent =
+      recognitionRunning ? "NOVA is listening" : "STARTING MICROPHONE...";
+
+    if(profile){
+      profile.textContent =
+        "READY";
+    }
+
+  }else{
+
+    button.textContent =
+      "TALK TO NOVA";
+
+    button.className =
+      "control good full";
+
+    dot.className =
+      "dot red";
+
+    text.textContent =
+      "VOICE OFF";
+
+    if(profile){
+      profile.textContent =
+        "OFF";
+    }
+
+    (()=>{const el=document.getElementById("recognitionState");if(el)el.textContent="OFF";})();
+
+  }
+
+}
+
+
+/* ============================================================
+   RECOGNITION CONTROL
+   ============================================================ */
+
+function startRecognition(){
+  if(!voiceEnabled || isSpeaking || recognitionRunning || recognitionStarting || restartingRecognition) return;
+  try{
+    if(!recognition) initializeVoice();
+    if(!recognition) throw new Error("Speech recognition unavailable");
+    recognitionStarting=true;
+    const engine=recognition;
+    recognitionWatchdog=setTimeout(()=>{
+      if(recognition===engine && recognitionStarting) voiceFailure("VOICE ERROR: microphone startup timed out");
+    },10000);
+    engine.start();
+  }catch(error){voiceFailure("VOICE ERROR: "+error.message);}
+}
+
+function stopRecognitionForSpeech(){
+  clearTimeout(resumeRecognitionTimer);
+  clearTimeout(recognitionWatchdog);
+  restartingRecognition=false;
+  const old=recognition;
+  recognition=null;
+  recognitionStarting=recognitionRunning=false;
+  if(old){try{old.abort();}catch(e){}}
+  novaSetSystemVisualState("listening",false);
+}
+
+function scheduleRecognitionRestart(){
+
+  clearTimeout(resumeRecognitionTimer);
+
+  if(
+    !voiceEnabled ||
+    isSpeaking
+  ){
+    return;
+  }
+
+  restartingRecognition = true;
+
+  resumeRecognitionTimer =
+    setTimeout(() => {
+
+      restartingRecognition = false;
+
+      if(
+        voiceEnabled &&
+        !isSpeaking
+      ){
+
+        startRecognition();
+
+      }
+
+    },700);
+
+}
+
+
+function resumeRecognitionAfterSpeech(){
+
+  clearTimeout(resumeRecognitionTimer);
+
+  if(
+    !voiceEnabled ||
+    isSpeaking
+  ){
+    return;
+  }
+
+  resumeRecognitionTimer =
+    setTimeout(() => {
+
+      startRecognition();
+
+    },500);
+
+}
+
+
+/* ============================================================
+   TEXT TO SPEECH
+   ============================================================ */
+
+function speak(text){
+
+  if(!text){
+    return;
+  }
+
+  speechQueue.push(text);
+
+  if(!isSpeaking){
+    speakNext();
+  }
+
+}
+
+
+
+let novaLiveSpeechTimer=null;
+
+function novaEndLiveSpeech(){
+  if(novaLiveSpeechTimer){
+    clearInterval(novaLiveSpeechTimer);
+    novaLiveSpeechTimer=null;
+  }
+
+  const display=
+    document.getElementById("novaLiveSpeechDisplay");
+
+  if(display){
+    display.classList.remove("novaLiveSpeechVisible");
+    display.textContent="";
+  }
+}
+
+function novaBeginLiveSpeech(message,rate){
+  const display=
+    document.getElementById("novaLiveSpeechDisplay");
+
+  if(!display)return null;
+
+  novaEndLiveSpeech();
+
+  const clean=
+    String(message||"")
+      .replace(/\s+/g," ")
+      .trim();
+
+  const words=
+    clean.split(" ").filter(Boolean);
+
+  let shown=0;
+
+  display.textContent="";
+  display.classList.add("novaLiveSpeechVisible");
+
+  if(!words.length)return null;
+
+  const render=count=>{
+    shown=Math.max(
+      shown,
+      Math.min(words.length,count)
+    );
+
+    display.textContent=
+      words.slice(0,shown).join(" ");
+  };
+
+  const interval=
+    Math.max(
+      145,
+      Math.min(
+        330,
+        245/Math.max(.55,rate||.86)
+      )
+    );
+
+  render(1);
+
+  novaLiveSpeechTimer=
+    setInterval(()=>{
+      if(shown>=words.length){
+        clearInterval(novaLiveSpeechTimer);
+        novaLiveSpeechTimer=null;
+        return;
+      }
+
+      render(shown+1);
+    },interval);
+
+  return {
+    boundary(charIndex){
+      const spoken=
+        clean.slice(0,charIndex).trim();
+
+      const count=
+        spoken
+          ? spoken.split(/\s+/).length+1
+          : 1;
+
+      render(count);
+    },
+
+    finish(){
+      if(novaLiveSpeechTimer){
+        clearInterval(novaLiveSpeechTimer);
+        novaLiveSpeechTimer=null;
+      }
+
+      display.textContent=clean;
+    }
+  };
+}
+
+function speakNext(){
+
+  if(!speechQueue.length){
+
+    isSpeaking = false;
+
+    (()=>{const el=document.getElementById("speakingState");if(el)el.textContent="NO";})();
+
+    resumeRecognitionAfterSpeech();
+
+    return;
+  }
+
+  const text =
+    speechQueue.shift();
+  const generation=++speechGeneration;
+
+  try{showNovaResponse(text); log(`NOVA: ${text}`, "voice");}catch(e){console.warn(e);}
+
+  isSpeaking = true;
+
+  (()=>{const el=document.getElementById("speakingState");if(el)el.textContent="YES";})();
+
+  stopRecognitionForSpeech();
+
+ const utterance =
+  new SpeechSynthesisUtterance(text);
+
+let novaLiveSpeech=null;
+
+utterance.rate = 0.86;
+utterance.pitch = 1.08;
+utterance.volume = 1;
+
+  const voices =
+    speechSynthesis.getVoices();
+
+  const preferred =
+  voices.find(v =>
+    v.lang &&
+    v.lang.toLowerCase().startsWith("en-us") &&
+    /aria|jenny|zira|samantha|ava|allison|victoria|karen|susan|female|woman/i.test(v.name)
+  ) ||
+  voices.find(v =>
+    v.lang &&
+    v.lang.toLowerCase().startsWith("en") &&
+    /aria|jenny|zira|samantha|ava|allison|victoria|karen|susan|female|woman/i.test(v.name)
+  ) ||
+  voices.find(v =>
+    v.lang &&
+    v.lang.toLowerCase().startsWith("en-us")
+  ) ||
+  voices.find(v =>
+    v.lang &&
+    v.lang.toLowerCase().startsWith("en")
+  );
+
+if(preferred){
+  utterance.voice = preferred;
+}
+
+  utterance.onstart = () => {
+    if(generation!==speechGeneration)return;
+    novaSetSystemVisualState("speaking",true);
+    novaLiveSpeech=novaBeginLiveSpeech(text,utterance.rate);
+  };
+
+  utterance.onboundary = event => {
+    if(generation!==speechGeneration)return;
+    if(
+      novaLiveSpeech &&
+      Number.isFinite(event.charIndex)
+    ){
+      novaLiveSpeech.boundary(event.charIndex);
+    }
+  };
+
+  utterance.onend = () => {
+    if(generation!==speechGeneration)return;
+    clearTimeout(speechWatchdog);
+    novaSetSystemVisualState("speaking",false);
+
+    if(novaLiveSpeech)novaLiveSpeech.finish();
+
+    setTimeout(()=>{
+      novaEndLiveSpeech();
+    },500);
+
+    log(
+      "Speech complete.",
+      "voice"
+    );
+
+    speakNext();
+
+  };
+
+  utterance.onerror = () => {
+    if(generation!==speechGeneration)return;
+    clearTimeout(speechWatchdog);
+    novaSetSystemVisualState("speaking",false);
+    novaEndLiveSpeech();
+
+    isSpeaking = false;
+
+    (()=>{const el=document.getElementById("speakingState");if(el)el.textContent="NO";})();
+
+    speakNext();
+
+  };
+
+  speechWatchdog=setTimeout(()=>{
+    if(generation!==speechGeneration)return;
+    speechGeneration++;
+    try{speechSynthesis.cancel();}catch(e){}
+    novaSetSystemVisualState("speaking",false);
+    novaEndLiveSpeech();
+    speakNext();
+  },Math.max(15000,text.length*160+5000));
+  try{speechSynthesis.speak(utterance);}catch(e){utterance.onerror();}
+
+}
+
+
+if(
+  "speechSynthesis" in window
+){
+
+  speechSynthesis.onvoiceschanged =
+    () => {};
+
+}
+function handleVoiceInput(rawText){
+
+  if (isSpeaking) {
+    return;
+  }
+
+  const text = rawText.trim();
+  if (!text) {
+    return;
+  }
+
+  lastVoiceCommand = text;
+
+  (()=>{const el=document.getElementById("voiceLastShort");if(el)el.textContent=text.slice(0, 45);})();
+
+  log(`Voice: "${text}"`, "voice");
+
+  const normalized = normalizeVoice(text);
+
+  // Identity capture
+  if (awaitingUserName) {
+    if (!looksLikeCommand(normalized)) {
+      setUserName(text);
+      return;
+    }
+    awaitingUserName = false;
+  }
+
+  if (awaitingAssistantName) {
+    if (!looksLikeCommand(normalized)) {
+      setAssistantName(text);
+      return;
+    }
+    awaitingAssistantName = false;
+  }
+
+  if (awaitingEvent) {
+
+    awaitingEvent = false;
+
+    createEventFromNaturalLanguage(text);
+
+    return;
+  }
+
+  // Route the voice command through your existing logic
+  routeVoiceCommand(normalized, text);  
+}
+
+/* ============================================================
+   NORMALIZATION
+   ============================================================ */
+
+function normalizeVoice(text){
+
+  return text
+    .toLowerCase()
+    .replace(/[.,!?]/g,"")
+    .replace(/\s+/g," ")
+    .trim();
+
+}
+
+
+function looksLikeCommand(text){
+
+  return /^(what|who|how|can|please|connect|disconnect|turn|switch|set|change|rename|forget|start|stop|play|pause|next|previous|run|system|status|open|show|add|delete|remove|clear|volume|music|video|youtube|calendar|reminder|time|date|help|sos|blink|led)/i
+    .test(text);
+
+}
+
+
+
+/* ============================================================
+   CENTRAL COMMAND ROUTER
+   ============================================================ */
+
+function routeVoiceCommand(command,raw){
+
+  const normalizedCommand=
+    String(command||raw||"")
+      .trim()
+      .replace(/\s+/g," ");
+
+  const browserVoiceText=
+    normalizedCommand
+      .replace(/^nova[\s,]+/i,"")
+      .trim();
+
+  let browserMatch=
+    browserVoiceText.match(
+      /^(?:search google for|google search for|search for)\s+(.+)$/i
+    );
+
+  if(browserMatch){
+    const query=browserMatch[1].trim();
+
+    const input=document.getElementById("novaGoogleSearch");
+    if(input)input.value=query;
+
+    speak(
+      `Searching Google for ${query}.`
+    );
+
+    searchGoogle(query);
+    return;
+  }
+
+  if(/^open google$/i.test(browserVoiceText)){
+    speak("Opening Google.");
+    openNovaBrowserPage("https://www.google.com/");
+    return;
+  }
+
+  if(/^open gmail$/i.test(browserVoiceText)){
+    speak("Opening Gmail.");
+    openNovaBrowserPage("https://mail.google.com/");
+    return;
+  }
+
+  if(/^open youtube$/i.test(browserVoiceText)){
+    speak("Opening YouTube.");
+    openNovaBrowserPage("https://www.youtube.com/");
+    return;
+  }
+
+  if(/^open google maps$/i.test(browserVoiceText) || /^open maps$/i.test(browserVoiceText)){
+    speak("Opening Google Maps.");
+    openNovaBrowserPage("https://maps.google.com/");
+    return;
+  }
+
+  if(/^open google drive$/i.test(browserVoiceText) || /^open drive$/i.test(browserVoiceText)){
+    speak("Opening Google Drive.");
+    openNovaBrowserPage("https://drive.google.com/");
+    return;
+  }
+
+  /* NOVA Mail & Calendar — shared TALK TO NOVA command bridge. */
+  const mailVoiceCommand=browserVoiceText.toLowerCase().trim();
+  let mailTarget=null;
+  if(/^(?:open|show|check|read|refresh|sync)(?: my)? (?:inbox|emails?|mail)$/.test(mailVoiceCommand) || /^(?:check|show) (?:my )?new emails?$/.test(mailVoiceCommand))mailTarget="inbox";
+  else if(/^(?:open|show)(?: my)? (?:sent|sent mail|sent messages)$/.test(mailVoiceCommand))mailTarget="sent";
+  else if(/^(?:open|show)(?: my)? drafts?$/.test(mailVoiceCommand))mailTarget="drafts";
+  else if(/^(?:compose|write|draft|create)(?: an?| a)? (?:email|mail|message)$/.test(mailVoiceCommand))mailTarget="compose";
+  else if(/^(?:open|show)(?: my)? calendar$/.test(mailVoiceCommand))mailTarget="calendar";
+  else if(/^(?:what(?:'s| is) on my calendar today|show (?:my )?schedule today|show (?:my )?events today)$/.test(mailVoiceCommand))mailTarget="calendar";
+  if(mailTarget){
+    if(typeof openNovaCalendarScreen==="function")openNovaCalendarScreen();
+    if(typeof window.novaMailShow==="function")window.novaMailShow(mailTarget);
+    if(mailTarget==="calendar" && /today|schedule/.test(mailVoiceCommand) && typeof calendarToday==="function")calendarToday();
+    speak(mailTarget==="compose" ? "Opening a new email draft. Review it before sending." : "Opening your "+mailTarget+".");
+    return;
+  }
+  if(/^(?:read (?:my )?latest email|reply to (?:this|the) email|send (?:this|the) email|delete (?:this|the) email)$/.test(mailVoiceCommand)){
+    if(typeof openNovaCalendarScreen==="function")openNovaCalendarScreen();
+    if(typeof window.novaMailShow==="function")window.novaMailShow("inbox");
+    speak("Please select the message in NOVA Mail. Sending and deleting require your confirmation.");
+    return;
+  }
+
+  /* IDENTITY */
+
+  if(
+    /^(my name is|call me|i am|i'm)\s+/i.test(raw)
+  ){
+
+    setUserName(
+      cleanName(raw)
+    );
+
+    return;
+  }
+
+
+  if(
+    /what('?s| is) my name/i.test(command)
+  ){
+
+    speak(
+      userName
+        ? `Your name is ${userName}.`
+        : "I don't have your name yet."
+    );
+
+    return;
+  }
+
+
+  if(
+    /change my name|change your user name|rename me/i
+      .test(command)
+  ){
+
+    awaitingUserName = true;
+
+    speak(
+      "What would you like me to call you?"
+    );
+
+    return;
+  }
+
+
+  if(
+    /forget my name|clear my name/i
+      .test(command)
+  ){
+
+    userName = "";
+
+    localStorage.removeItem(
+      "amomiiUserName"
+    );
+
+    updateIdentityUI();
+
+    speak(
+      "I've forgotten your name for this Command Center."
+    );
+
+    return;
+  }
+
+
+  if(
+    /who are you|what('?s| is) your name|what should i call you/i
+      .test(command)
+  ){
+
+    speak(
+      `I'm ${assistantName}, your Command Center assistant.`
+    );
+
+    return;
+  }
+
+
+  if(
+    /change your name|rename yourself|new assistant name|call yourself/i
+      .test(command)
+  ){
+
+    awaitingAssistantName = true;
+
+    speak(
+      "What would you like to call me?"
+    );
+
+    return;
+  }
+
+
+  if(
+    /forget your name|reset your name/i
+      .test(command)
+  ){
+
+    assistantName = "NOVA";
+
+    localStorage.setItem(
+      "amomiiAssistantName",
+      assistantName
+    );
+
+    updateIdentityUI();
+
+    speak(
+      "I've reset my name to NOVA."
+    );
+
+    return;
+  }
+
+
+  /* HELP */
+
+  if(
+    /what can you do|what are your commands|all commands|capabilities|help me/i
+      .test(command)
+  ){
+
+    speakCommands();
+
+    return;
+  }
+
+
+  /* TIME / DATE */
+
+  if(
+    /\bwhat time is it\b|\bcurrent time\b/.test(command)
+  ){
+
+    speak(
+      `It is ${new Date().toLocaleTimeString([],{
+        hour:"numeric",
+        minute:"2-digit"
+      })}.`
+    );
+
+    return;
+  }
+
+
+  // Distinguish the weekday from a request for the full calendar date.
+  if(/\b(?:what(?:s| is)?|which) day(?: of the week)?(?: is it| is today| today)?\b|\bday of the week\b|\bwhat day is it today\b/.test(command)){
+    speak(`Today is ${new Date().toLocaleDateString("en-US",{weekday:"long"})}.`);
+    return;
+  }
+
+  if(
+    /\bwhat('?s| is) the date\b|\btoday('?s)? date\b/.test(command)
+  ){
+
+    speak(
+      `Today is ${new Date().toLocaleDateString([],{
+        weekday:"long",
+        month:"long",
+        day:"numeric",
+        year:"numeric"
+      })}.`
+    );
+
+    return;
+  }
+
+/* CLOUD RELAY / NOVA */
+
+if (
+  /\bconnect\b/.test(command) &&
+  !/\bconnect(ed|ion)\b/.test(command)
+) {
+  log("Connecting to NOVA Cloud Relay...", "info");
+  connectSerial();   // now just updates UI, no serial
+  return;
+}
+
+if (/\bdisconnect\b/.test(command)) {
+  log("Disconnecting from NOVA Cloud Relay...", "info");
+  disconnectSerial();  // now just updates UI
+  return;
+}
+
+
+
+  if(
+    /\bsystem test\b|\brun diagnostics\b|\bdiagnostic test\b/.test(command)
+  ){
+
+    runSystemTest();
+    return;
+  }
+
+
+  if(
+    /\bstatus\b/.test(command)
+  ){
+
+    sendCloudCommand("status");
+
+    speakStatus();
+
+    return;
+  }
+
+
+  if(
+    /\bturn (the )?led on\b|\bled on\b|\bswitch (the )?led on\b/.test(command)
+  ){
+
+    sendCloudCommand("led on");
+
+    document.getElementById(
+      "statusLed"
+    ).textContent = "ON";
+
+    speak("LED on.");
+
+    return;
+  }
+
+
+  if(
+    /\bturn (the )?led off\b|\bled off\b|\bswitch (the )?led off\b/.test(command)
+  ){
+
+    sendCloudCommand("led off");
+
+    document.getElementById(
+      "statusLed"
+    ).textContent = "OFF";
+
+    speak("LED off.");
+
+    return;
+  }
+
+
+  if(
+    /\btoggle\b/.test(command)
+  ){
+
+    sendCloudCommand("toggle");
+
+    speak("Toggling the LED.");
+
+    return;
+  }
+
+
+  if(
+    /\btrainer all on\b|\brsr all on\b/.test(command)
+  ){
+
+    sendCloudCommand(
+      "trainer all on"
+    );
+
+    trainerLedStates.forEach(
+      (_, index) =>
+        setTrainerLedUI(
+          index,
+          true
+        )
+    );
+
+    speak(
+      "RSR Trainer all on."
+    );
+
+    return;
+  }
+
+
+  if(
+    /\btrainer all off\b|\brsr all off\b/.test(command)
+  ){
+
+    sendCloudCommand(
+      "trainer all off"
+    );
+
+    trainerLedStates.forEach(
+      (_, index) =>
+        setTrainerLedUI(
+          index,
+          false
+        )
+    );
+
+    speak(
+      "RSR Trainer all off."
+    );
+
+    return;
+  }
+
+
+  if(
+    /\btrainer blink\b|\brsr blink\b/.test(command)
+  ){
+
+    let count = 5;
+
+    const match =
+      command.match(
+        /\b(?:trainer|rsr)\s+blink\s+(\d+)\b/
+      );
+
+    if(match){
+      count =
+        Number(match[1]);
+    }
+
+    sendCloudCommand(
+      `trainer blink ${count}`
+    );
+
+    speak(
+      `RSR Trainer blinking ${count} times.`
+    );
+
+    return;
+  }
+
+
+  if(
+    /\btrainer sos\b|\brsr sos\b/.test(command)
+  ){
+
+    sendCloudCommand(
+      "trainer sos"
+    );
+
+    speak(
+      "Sending SOS on the RSR Trainer."
+    );
+
+    return;
+  }
+
+
+  if(
+    /\btrainer morse\b|\brsr morse\b/.test(command)
+  ){
+
+    sendCloudCommand(
+      "trainer morse sos"
+    );
+
+    speak(
+      "Sending Morse SOS on the RSR Trainer."
+    );
+
+    return;
+  }
+
+
+  if(
+    /\bblink\b/.test(command)
+  ){
+
+    let count = 5;
+
+    const match =
+      command.match(
+        /\bblink\s+(\d+)\b/
+      );
+
+    if(match){
+      count =
+        Number(match[1]);
+    }
+
+    sendCloudCommand(
+      `blink ${count}`
+    );
+
+    speak(
+      `Blinking ${count} times.`
+    );
+
+    return;
+  }
+
+
+  if(
+    /\bsos\b/.test(command)
+  ){
+
+    sendCloudCommand("sos");
+
+    speak(
+      "Sending SOS."
+    );
+
+    return;
+  }
+
+
+  if(
+    /\bstop\b|\bstop everything\b/.test(command)
+  ){
+
+    stopBoard();
+
+    stopMusic();
+    stopVideo();
+
+    youtubeCommand("stopVideo");
+
+    speak("Stopped.");
+
+    return;
+  }
+
+
+  /* MUSIC */
+
+  if(
+    /\bplay music\b|\bstart music\b|\bplay my music\b/.test(command)
+  ){
+
+    const voiceAudio=document.getElementById('audioPlayer');
+    if(voiceAudio && voiceAudio.currentSrc && voiceAudio.paused && !voiceAudio.ended){
+      voiceAudio.play().catch(error=>console.warn('NOVA voice resume failed:',error));
+    }else if(voiceAudio && voiceAudio.currentSrc && !voiceAudio.paused && !voiceAudio.ended){
+      // Already playing: do not restart the song.
+    }else{
+      playMusic();
+    }
+
+    return;
+  }
+
+
+  if(
+    /\bpause music\b|\bpause the music\b/.test(command)
+  ){
+
+    pauseMusic();
+
+    return;
+  }
+
+
+  if(
+    /\bstop music\b/.test(command)
+  ){
+
+    stopMusic();
+
+    return;
+  }
+
+
+  if(
+    /\bnext (song|track)\b|\bnext music\b/.test(command)
+  ){
+
+    nextMusic();
+
+    return;
+  }
+
+
+  if(
+    /\bprevious (song|track)\b|\bprevious music\b|\blast song\b/.test(command)
+  ){
+
+    previousMusic();
+
+    return;
+  }
+
+
+  if(
+    /\bshuffle\b/.test(command)
+  ){
+
+    toggleShuffle();
+
+    return;
+  }
+
+
+  if(
+    /\brepeat\b/.test(command)
+  ){
+
+    toggleRepeat();
+
+    return;
+  }
+
+
+  if(/\bwhat(?:'s| is) playing\b|\bwhat song is playing\b|\bnow playing\b/.test(command)){
+    if(musicIndex>=0&&musicLibrary[musicIndex])speak(`Now playing ${cleanMediaName(musicLibrary[musicIndex].file.name)}.`);
+    else if(videoIndex>=0&&videoLibrary[videoIndex])speak(`Now playing ${cleanMediaName(videoLibrary[videoIndex].file.name)}.`);
+    else speak("Nothing is playing.");
+    return;
+  }
+
+  // NOVA 1.9.9: percentage voice commands, e.g. "volume 40 percent",
+  // "set music volume to 75", "NOVA volume to 20%".
+  const volumeVoiceText=String(command||'').replace(/^nova[\s,]+/i,'').trim();
+  const mediaVolumeMatch=volumeVoiceText.match(/\b(?:set\s+|change\s+|turn\s+)?(?:(?:the|my)\s+)?(?:(?:music|media|audio|video)\s+)?volume\s+(?:level\s+)?(?:to\s+|at\s+)?(\d{1,3})\s*(?:%|percent)?\b/i)
+    ||volumeVoiceText.match(/\b(?:set|change)\s+(?:the\s+)?(?:music\s+)?volume\s+to\s+(\d{1,3})\s*%?/i);
+  if(mediaVolumeMatch){
+    const level=Math.max(0,Math.min(100,Number(mediaVolumeMatch[1])));
+    if(typeof window.novaSetMediaVolumePercent==='function'){
+      window.novaSetMediaVolumePercent(level);
+    }else{
+      const audio=document.getElementById('audioPlayer');
+      if(audio){audio.volume=level/100;audio.muted=false;}
+      const slider=document.getElementById('musicVolume');
+      if(slider)slider.value=String(level/100);
+    }
+    if(typeof updateIrisFromAudio==='function')updateIrisFromAudio();
+    speak(`Music volume ${level} percent.`);
+    return;
+  }
+
+  if(/\bmute music\b|\bmute the music\b/.test(command)){
+    const audio=document.getElementById("audioPlayer");audio.muted=true;updateIrisFromAudio();speak("Music muted.");return;
+  }
+
+  if(/\bunmute music\b|\bunmute the music\b/.test(command)){
+    const audio=document.getElementById("audioPlayer");audio.muted=false;updateIrisFromAudio();speak("Music unmuted.");return;
+  }
+
+  /* VIDEO */
+
+  if(
+    /\bplay video\b|\bstart video\b|\bplay my video\b/.test(command)
+  ){
+
+    playVideo();
+
+    return;
+  }
+
+
+  if(
+    /\bpause video\b/.test(command)
+  ){
+
+    pauseVideo();
+
+    return;
+  }
+
+
+  if(
+    /\bstop video\b/.test(command)
+  ){
+
+    stopVideo();
+
+    return;
+  }
+
+
+  if(
+    /\bnext video\b/.test(command)
+  ){
+
+    nextVideo();
+
+    return;
+  }
+
+
+  if(
+    /\bprevious video\b|\blast video\b/.test(command)
+  ){
+
+    previousVideo();
+
+    return;
+  }
+
+
+  /* YOUTUBE */
+
+  if(
+    /\bplay youtube\b/.test(command)
+  ){
+
+    youtubeCommand("playVideo");
+
+    return;
+  }
+
+
+  if(
+    /\bpause youtube\b/.test(command)
+  ){
+
+    youtubeCommand("pauseVideo");
+
+    return;
+  }
+
+
+  if(
+    /\bstop youtube\b/.test(command)
+  ){
+
+    youtubeCommand("stopVideo");
+
+    return;
+  }
+
+
+  /* CALENDAR */
+
+  if(/\bcalendar today\b|\bgo to today\b/.test(command)){
+    calendarToday();
+    speak("Showing today.");
+    return;
+  }
+
+  if(/\b(day view|calendar day)\b/.test(command)){
+    setCalendarView("day");
+    speak("Day view.");
+    return;
+  }
+
+  if(/\b(week view|calendar week)\b/.test(command)){
+    setCalendarView("week");
+    speak("Week view.");
+    return;
+  }
+
+  if(/\b(month view|calendar month)\b/.test(command)){
+    setCalendarView("month");
+    speak("Month view.");
+    return;
+  }
+
+  if(/\b(agenda view|calendar agenda|show agenda)\b/.test(command)){
+    setCalendarView("agenda");
+    speak("Agenda view.");
+    return;
+  }
+
+  if(/\bnew event\b/.test(command)){
+    openCalendarEditor();
+    return;
+  }
+
+  if(
+    /\badd (an )?event\b|\bschedule\b/.test(command)
+  ){
+
+    createEventFromNaturalLanguage(raw);
+
+    return;
+  }
+
+
+  if(
+    /\bwhat('?s| is) on my calendar\b|\bwhat events\b|\bmy events\b|\bcalendar today\b/.test(command)
+  ){
+
+    speakTodaysEvents();
+
+    return;
+  }
+
+
+  if(
+    /\bopen calendar\b|\bshow calendar\b/.test(command)
+  ){
+
+    document
+      .querySelector(".calendarGrid")
+      .scrollIntoView({
+        behavior:"smooth"
+      });
+
+    speak(
+      "The calendar is open."
+    );
+
+    return;
+  }
+
+
+  /* MEDIA TAB */
+
+  if(
+    /\bmusic library\b/.test(command)
+  ){
+
+    showMediaTab("music");
+
+    return;
+  }
+
+
+  if(
+    /\bvideo library\b/.test(command)
+  ){
+
+    showMediaTab("video");
+
+    return;
+  }
+
+
+  if(
+    /\byoutube\b/.test(command)
+  ){
+
+    showMediaTab("youtube");
+
+    return;
+  }
+
+
+  /* COMMAND CENTER */
+
+if(
+  /\bopen command center\b|\bshow command center\b/.test(command)
+){
+
+  window.scrollTo({
+    top:0,
+    behavior:"smooth"
+  });
+
+  speak(
+    "Command Center is ready."
+  );
+
+  return;
+}
+
+/* TRAINER LED CONTROL */
+
+const trainerMatch = command.match(
+  /\b(?:trainer\s+(?:led\s+)?)(zero|one|two|three|four|five|six|seven|0|1|2|3|4|5|6|7)\s+(on|off)\b/
+);
+
+if (trainerMatch) {
+
+  const numberWords = {
+    zero: 0,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7
+  };
+
+  const numberText = trainerMatch[1];
+
+  const ledNumber =
+    numberWords[numberText] !== undefined
+      ? numberWords[numberText]
+      : Number(numberText);
+
+const state = trainerMatch[2];
+
+const arduinoCommand = `trainer led ${ledNumber} ${state}`;
+
+// Remember the last trainer LED command for conversation context.
+if (typeof novaIntelligenceState !== "undefined") {
+
+  novaIntelligenceState.lastIntent = {
+    understood: true,
+    domain: "hardware",
+    device: "rsr",
+    action: state === "on" ? "led_on" : "led_off",
+    target: ledNumber,
+    state: state,
+    command: arduinoCommand
+  };
+
+  novaIntelligenceState.lastDevice = "rsr";
+  novaIntelligenceState.lastTarget = ledNumber;
+  novaIntelligenceState.lastAction =
+    state === "on" ? "led_on" : "led_off";
+
+}
+
+  log(`Trainer LED ${ledNumber} ${state.toUpperCase()}`, "success");
+
+  // ⭐ Send ONLY the real Arduino command
+  sendCloudCommand(arduinoCommand);
+
+  // ⭐ Speak WITHOUT sending anything to the cloud
+  speak(`Trainer LED ${ledNumber} ${state}.`, false);
+
+  return;
+}
+
+
+
+/* ============================================================
+   NOVA INTELLIGENCE FALLBACK
+   ============================================================ */
+
+if (
+  typeof novaTryIntelligence === "function" &&
+  novaTryIntelligence(raw)
+) {
+  return;
+}
+
+
+/* UNKNOWN */
+
+log(
+  `Command not recognized: "${raw}"`,
+  "warning"
+);
+
+
+  /*
+    Deliberately do NOT speak unknown commands.
+    This prevents the assistant from hearing its own
+    response and creating feedback loops.
+  */
+
+}
+
+
+/* ============================================================
+   SPOKEN STATUS
+   ============================================================ */
+
+function speakStatus(){
+
+  const connected =
+    !!port;
+
+  const led =
+    document.getElementById(
+      "statusLed"
+    ).textContent;
+
+  const blinking =
+    document.getElementById(
+      "statusBlinking"
+    ).textContent;
+
+  speak(
+    `${BOARD_NAME} is ${
+      connected ? "connected" : "disconnected"
+    }. The LED is ${led.toLowerCase()}. Blinking is ${blinking.toLowerCase()}.`
+  );
+
+}
+
+
+/* ============================================================
+   VOICE HELP
+   ============================================================ */
+
+function speakHelp(){
+
+  speak(
+    `I can control ${BOARD_NAME}, manage music and video, work with the calendar, tell you the time and date, run diagnostics, and respond to voice commands.`
+  );
+
+}
+
+
+function speakCommands(){
+
+  speak(
+    `You can say connect, disconnect, status, system test, LED on, LED off, blink five, SOS, stop, play music, pause music, next song, previous song, play video, pause video, next video, open calendar, add an event, what events do I have today, what is my name, change my name, what is your name, change your name, and what can you do.`
+  );
+
+}
+
+
+/* ============================================================
+   UPTIME
+   ============================================================ */
+
+function updateUptime(){
+
+  const elapsed =
+    Date.now() -
+    startupTime;
+
+  const seconds =
+    Math.floor(
+      elapsed / 1000
+    );
+
+  const h =
+    Math.floor(
+      seconds / 3600
+    );
+
+  const m =
+    Math.floor(
+      (seconds % 3600) / 60
+    );
+
+  const s =
+    seconds % 60;
+
+  document.getElementById(
+    "uptime"
+  ).textContent =
+    `${String(h).padStart(2,"0")}:` +
+    `${String(m).padStart(2,"0")}:` +
+    `${String(s).padStart(2,"0")}`;
+
+  setTimeout(
+    updateUptime,
+    1000
+  );
+
+}
+
+
+/* ============================================================
+   GLOBAL KEYBOARD SHORTCUT
+   ============================================================ */
+
+document.addEventListener(
+  "keydown",
+  event => {
+
+    if(
+      event.ctrlKey &&
+      event.shiftKey &&
+      event.key.toLowerCase() === "v"
+    ){
+
+      toggleVoice();
+
+    }
+
+  }
+);
+
+
+/* ============================================================
+   CLEANUP
+   ============================================================ */
+
+window.addEventListener(
+  "beforeunload",
+  () => {
+
+    musicLibrary.forEach(
+      item => {
+
+        try{
+          URL.revokeObjectURL(
+            item.url
+          );
+        }catch(e){}
+
+      }
+    );
+
+    videoLibrary.forEach(
+      item => {
+
+        try{
+          URL.revokeObjectURL(
+            item.url
+          );
+        }catch(e){}
+
+      }
+    );
+
+  }
+);
+
+
+
+/* ============================================================
+   ALL STANDARD PANELS EXPAND / COLLAPSE
+   Existing specialized panels keep their own handlers.
+   ============================================================ */
+
+function toggleGenericPanel(header){
+
+  if(!header){
+    return;
+  }
+
+  const body =
+    header.nextElementSibling;
+
+  if(
+    !body ||
+    !body.classList.contains(
+      "genericCollapseBody"
+    )
+  ){
+    return;
+  }
+
+  const isCollapsed =
+    body.classList.toggle(
+      "collapsed"
+    );
+
+  header.classList.toggle(
+    "expanded",
+    !isCollapsed
+  );
+
+  const arrow =
+    header.querySelector(
+      ".genericCollapseArrow"
+    );
+
+  if(arrow){
+    arrow.textContent = "▸";
+  }
+
+}
+
+
+function initializeGenericPanelCollapsing(){
+
+  document
+    .querySelectorAll(
+      ".panel > .panelHeader"
+    )
+    .forEach(header => {
+
+      /*
+        Do not attach a second collapse handler to panels
+        that already use NOVA's specialized collapse code.
+      */
+      if(
+        header.hasAttribute(
+          "onclick"
+        ) ||
+        header.classList.contains(
+          "leftCollapseHeader"
+        )
+      ){
+        return;
+      }
+
+      const body =
+        header.nextElementSibling;
+
+      if(
+        !body ||
+        !body.classList.contains(
+          "panelBody"
+        )
+      ){
+        return;
+      }
+
+      const startExpanded =
+        header.parentElement.classList.contains(
+          "startExpandedPanel"
+        );
+
+      header.classList.add(
+        "genericCollapseHeader"
+      );
+
+      header.classList.toggle(
+        "expanded",
+        startExpanded
+      );
+
+      body.classList.add(
+        "genericCollapseBody"
+      );
+
+      body.classList.toggle(
+        "collapsed",
+        !startExpanded
+      );
+
+      if(
+        !header.querySelector(
+          ".genericCollapseArrow"
+        )
+      ){
+
+        const arrow =
+          document.createElement(
+            "span"
+          );
+
+        arrow.className =
+          "genericCollapseArrow";
+
+        arrow.textContent =
+          "▸";
+
+        header.appendChild(
+          arrow
+        );
+
+      }
+
+      header.addEventListener(
+        "click",
+        () =>
+          toggleGenericPanel(
+            header
+          )
+      );
+
+    });
+
+}
+
+
+document.addEventListener(
+  "DOMContentLoaded",
+  initializeGenericPanelCollapsing
+);
+
+
+/* ============================================================
+   LEFT COLUMN COLLAPSIBLE PANELS
+   ============================================================ */
+
+function toggleLeftPanel(header){
+  if(!header) return;
+
+  const body = header.nextElementSibling;
+  if(!body || !body.classList.contains("leftCollapseBody")) return;
+
+  const isCollapsed = body.classList.toggle("collapsed");
+  header.classList.toggle("expanded", !isCollapsed);
+}
+
+/* ============================================================
+   TWO COLUMN WIDTHS
+   ============================================================ */
+
+const mainGrid=document.querySelector(".mainGrid");
+const columnResizer1=document.getElementById("columnResizer1");
+const columnResizer2=document.getElementById("columnResizer2");
+const COLUMN_MIN_WIDTH=260;
+const COLUMN_LAYOUT_KEY="novaTwoColumnWidthsV1";
+let activeColumnResize=null;
+
+function getVisualColumns(){
+  if(!mainGrid)return[];
+  return[
+    mainGrid.querySelector(":scope > .leftColumn"),
+    mainGrid.querySelector(":scope > .rightColumn")
+  ].filter(Boolean);
+}
+
+function applyColumnWidths(widths,save=false){
+  if(!mainGrid||window.innerWidth<=750)return;
+  if(!Array.isArray(widths)||widths.length!==2)return;
+
+  const available=mainGrid.clientWidth-16;
+  let left=Math.max(COLUMN_MIN_WIDTH,Number(widths[0])||340);
+  left=Math.min(left,Math.max(COLUMN_MIN_WIDTH,available-COLUMN_MIN_WIDTH));
+  const center=Math.max(COLUMN_MIN_WIDTH,available-left);
+
+  mainGrid.style.setProperty(
+    "grid-template-columns",
+    `${left}px ${center}px`,
+    "important"
+  );
+
+  if(save){
+    localStorage.setItem(COLUMN_LAYOUT_KEY,JSON.stringify([Math.round(left),Math.round(center)]));
+  }
+
+  requestAnimationFrame(updateColumnResizerPositions);
+}
+
+function updateColumnResizerPositions(){
+  if(columnResizer2)columnResizer2.style.display="none";
+  if(!mainGrid||!columnResizer1)return;
+
+  if(window.innerWidth<=750){
+    columnResizer1.style.display="none";
+    return;
+  }
+
+  const columns=getVisualColumns();
+  if(columns.length!==2)return;
+
+  columnResizer1.style.display="block";
+  const gridRect=mainGrid.getBoundingClientRect();
+  const a=columns[0].getBoundingClientRect();
+  const b=columns[1].getBoundingClientRect();
+  columnResizer1.style.left=`${((a.right+b.left)/2)-gridRect.left}px`;
+}
+
+function beginColumnResize(event){
+  if(window.innerWidth<=750)return;
+  const columns=getVisualColumns();
+  if(columns.length!==2)return;
+
+  event.preventDefault();
+  activeColumnResize={
+    pointerId:event.pointerId,
+    startX:event.clientX,
+    startWidths:columns.map(c=>c.getBoundingClientRect().width)
+  };
+
+  columnResizer1.classList.add("dragging");
+  document.body.classList.add("columnResizing");
+  try{columnResizer1.setPointerCapture(event.pointerId)}catch(e){}
+}
+
+function moveColumnResize(event){
+  if(!activeColumnResize||event.pointerId!==activeColumnResize.pointerId)return;
+  event.preventDefault();
+
+  const total=activeColumnResize.startWidths[0]+activeColumnResize.startWidths[1];
+  let left=activeColumnResize.startWidths[0]+(event.clientX-activeColumnResize.startX);
+  left=Math.max(COLUMN_MIN_WIDTH,Math.min(total-COLUMN_MIN_WIDTH,left));
+  applyColumnWidths([left,total-left],false);
+}
+
+function endColumnResize(event){
+  if(!activeColumnResize)return;
+  if(event&&event.pointerId!==undefined&&event.pointerId!==activeColumnResize.pointerId)return;
+
+  columnResizer1.classList.remove("dragging");
+  document.body.classList.remove("columnResizing");
+
+  const columns=getVisualColumns();
+  if(columns.length===2){
+    applyColumnWidths(columns.map(c=>c.getBoundingClientRect().width),true);
+  }
+  activeColumnResize=null;
+}
+
+if(columnResizer1){
+  columnResizer1.addEventListener("pointerdown",beginColumnResize);
+  document.addEventListener("pointermove",moveColumnResize);
+  document.addEventListener("pointerup",endColumnResize);
+  document.addEventListener("pointercancel",endColumnResize);
+}
+
+function restoreColumnLayout(){
+  if(!mainGrid)return;
+
+  if(window.innerWidth<=750){
+    mainGrid.style.removeProperty("grid-template-columns");
+    updateColumnResizerPositions();
+    return;
+  }
+
+  let stored=null;
+  try{stored=JSON.parse(localStorage.getItem(COLUMN_LAYOUT_KEY))}catch(e){}
+
+  if(Array.isArray(stored)&&stored.length===2){
+    applyColumnWidths(stored,false);
+  }else{
+    requestAnimationFrame(()=>{
+      const available=mainGrid.clientWidth-16;
+      applyColumnWidths([340,Math.max(COLUMN_MIN_WIDTH,available-340)],false);
+    });
+  }
+}
+
+window.addEventListener("resize",restoreColumnLayout);
+window.addEventListener("load",restoreColumnLayout);
+requestAnimationFrame(restoreColumnLayout);
+
+
+
+</script>
+
+
+<script src="nova.js"></script>
+<script>
+
+/* NOVA SEPARATE INFO SCREENS */
+function novaPopupEscape(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");}
+function openNovaInfoScreen(title,body){
+  const w=window.open("","nova_"+title.toLowerCase().replace(/[^a-z0-9]+/g,"_"),"width=1000,height=760,resizable=yes,scrollbars=yes");
+  if(!w){log("NOVA screen was blocked. Allow pop-ups for this page.","warning");return;}
+  w.document.open();
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${novaPopupEscape(title)}</title><style>
+  *{box-sizing:border-box}body{margin:0;padding:20px;background:#070a0f;color:#d9e4ef;font-family:Segoe UI,Arial,sans-serif}
+  .screen{max-width:1100px;margin:auto;background:#0d1219;border:1px solid #263241;border-radius:14px;overflow:hidden}
+  .head{padding:16px 18px;border-bottom:1px solid #263241;color:#36d9ff;font-weight:800;letter-spacing:2px;display:flex;justify-content:space-between;align-items:center}
+  .body{padding:18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.item{padding:11px;border:1px solid #1c2732;border-radius:8px;background:#090e14;font-size:12px}.item b{color:#36d9ff}.section{margin:18px 0 8px;color:#39ff88;font-size:11px;font-weight:800;letter-spacing:1.5px}.note{color:#788899;font-size:11px;margin-bottom:12px}.historyItem{padding:9px 0;border-bottom:1px solid #1c2732}.time{color:#788899;margin-right:8px}.cmd{color:#36d9ff}.close{background:#111923;color:#d9e4ef;border:1px solid #263241;border-radius:8px;padding:8px 12px;cursor:pointer}@media(max-width:650px){.grid{grid-template-columns:1fr}}
+  
+/* ============================================================
+   LEGACY MEDIA COLUMN PANEL — DEFINITIVELY REMOVED FROM LAYOUT
+   Its controls/data remain in DOM for compatibility only.
+   ============================================================ */
+.novaLegacyMediaPanel,
+#novaLegacyMediaPanel{
+  display:none !important;
+  position:absolute !important;
+  width:0 !important;
+  height:0 !important;
+  min-width:0 !important;
+  min-height:0 !important;
+  max-width:0 !important;
+  max-height:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  overflow:hidden !important;
+  visibility:hidden !important;
+  pointer-events:none !important;
+}
+
+/* NOVA integrated library is the visible media panel now. */
+.novaUnifiedConsole #novaIntegratedMediaLibrary.active{
+  display:flex !important;
+  visibility:visible !important;
+  pointer-events:auto !important;
+}
+
+
+/* ============================================================
+   NOVA MEDIA — SINGLE INTEGRATED EXPERIENCE
+   Old column panel removed. Media now lives only inside NOVA.
+   ============================================================ */
+#novaMediaCompatibilityHost{display:none !important}
+
+.novaUnifiedConsole #novaIntegratedMediaControls{
+  display:block !important;
+  position:absolute !important;
+  z-index:290 !important;
+  left:20% !important;
+  right:20% !important;
+  bottom:18px !important;
+  opacity:.86 !important;
+  visibility:visible !important;
+  transform:none !important;
+  pointer-events:auto !important;
+}
+.novaUnifiedConsole .novaLeftHome:hover #novaIntegratedMediaControls{
+  opacity:1 !important;
+}
+.novaUnifiedConsole #novaMediaProgressWrap{
+  height:3px !important;
+}
+.novaUnifiedConsole .novaMediaControlRow{
+  gap:12px !important;
+}
+.novaUnifiedConsole #novaMediaLibraryButton{
+  min-width:72px !important;
+  color:#39ff88 !important;
+  border-color:rgba(57,255,136,.35) !important;
+}
+
+/* Show a compact MEDIA READY identity before a song is selected. */
+body:not(.novaMediaLoaded) .novaUnifiedConsole #novaMusicInfoDisplay{
+  display:block !important;
+  bottom:61px !important;
+  opacity:.62 !important;
+}
+body:not(.novaMediaLoaded) .novaUnifiedConsole #novaMusicInfoStatus::before{
+  content:"NOVA MEDIA";
+}
+body:not(.novaMediaLoaded) .novaUnifiedConsole #novaMusicInfoTitle::before{
+  content:"MEDIA READY";
+}
+body:not(.novaMediaLoaded) .novaUnifiedConsole #novaMusicInfoMeta::before{
+  content:"OPEN MEDIA TO SELECT MUSIC";
+}
+
+/* The library is a true NOVA overlay. */
+.novaUnifiedConsole #novaIntegratedMediaLibrary{
+  z-index:1000 !important;
+}
+.novaUnifiedConsole #novaIntegratedMediaLibrary.active{
+  display:flex !important;
+  opacity:1 !important;
+  visibility:visible !important;
+  pointer-events:auto !important;
+}
+
+/* Player remains present when library is open, underneath the library overlay. */
+.novaUnifiedConsole #novaIntegratedMediaLibrary.active ~ #novaIntegratedMediaControls{
+  display:block !important;
+}
+
+@media(max-width:650px){
+  .novaUnifiedConsole #novaIntegratedMediaControls{
+    left:7% !important;
+    right:7% !important;
+    bottom:12px !important;
+  }
+}
+
+
+/* NOVA MEDIA PLAYER — PERMANENT CENTER-LOWER HUD */
+.novaUnifiedConsole #novaIntegratedMediaControls{
+ display:block !important;position:absolute !important;z-index:900 !important;
+ left:50% !important;right:auto !important;top:auto !important;bottom:78px !important;
+ width:420px !important;max-width:58% !important;opacity:1 !important;
+ visibility:visible !important;transform:translateX(-50%) !important;pointer-events:auto !important;
+}
+.novaUnifiedConsole #novaMediaProgressWrap{
+ display:block !important;width:100% !important;height:4px !important;margin:0 0 11px !important;
+ background:rgba(54,217,255,.16) !important;border:1px solid rgba(54,217,255,.18) !important;
+}
+.novaUnifiedConsole .novaMediaControlRow{display:flex !important;justify-content:center !important;align-items:center !important;gap:13px !important}
+.novaUnifiedConsole .novaMediaGlyph{display:inline-flex !important;align-items:center !important;justify-content:center !important;opacity:1 !important;visibility:visible !important}
+.novaUnifiedConsole #novaMediaLibraryButton{min-width:72px !important;color:#39ff88 !important;border-color:rgba(57,255,136,.45) !important}
+.novaUnifiedConsole #novaMusicInfoDisplay{
+ left:50% !important;right:auto !important;bottom:126px !important;width:520px !important;
+ max-width:68% !important;transform:translateX(-50%) !important;text-align:center !important;
+}
+body.irisMediaPlaying .novaUnifiedConsole #novaIntegratedMediaControls,
+body.novaMediaLoaded .novaUnifiedConsole #novaIntegratedMediaControls,
+.novaUnifiedConsole .novaLeftHome:hover #novaIntegratedMediaControls{
+ display:block !important;opacity:1 !important;visibility:visible !important;
+}
+.novaUnifiedConsole #novaIntegratedMediaLibrary{bottom:132px !important}
+@media(max-width:700px){
+ .novaUnifiedConsole #novaIntegratedMediaControls{bottom:72px !important;width:84% !important;max-width:84% !important}
+ .novaUnifiedConsole #novaMusicInfoDisplay{bottom:120px !important;width:84% !important;max-width:84% !important}
+}
+
+
+/* ============================================================
+   NOVA FULL MEDIA HUB — MUSIC / VIDEOS / YOUTUBE
+   ============================================================ */
+.novaUnifiedConsole #novaIntegratedMediaControls{
+  width:590px !important;
+  max-width:78% !important;
+}
+.novaUnifiedConsole #novaVideoLibraryButton,
+.novaUnifiedConsole #novaYouTubeButton{
+  min-width:70px !important;
+}
+.novaUnifiedConsole #novaIntegratedMediaLibrary.novaMediaPageMode #novaMediaLibraryList{
+  display:none !important;
+}
+.novaUnifiedConsole .novaIntegratedMediaPage{
+  display:none;
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:12px 14px 16px;
+}
+.novaUnifiedConsole .novaIntegratedMediaPage.active{
+  display:block;
+}
+.novaUnifiedConsole .novaMediaPageToolbar{
+  display:flex;align-items:center;gap:10px;margin-bottom:10px;
+}
+.novaUnifiedConsole #novaVideoCount{
+  color:rgba(57,255,136,.65);font-size:9px;letter-spacing:1px;
+}
+.novaUnifiedConsole #videoPlayer{
+  display:block;width:100%;max-height:48vh;background:#000;border-radius:10px;
+  border:1px solid rgba(54,217,255,.18);
+}
+.novaUnifiedConsole .novaMediaPageControls{
+  display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0;
+}
+.novaUnifiedConsole .novaMediaPageControls button{
+  border:1px solid rgba(54,217,255,.22);border-radius:13px;background:rgba(0,10,18,.7);
+  color:#36d9ff;padding:7px 12px;font-size:9px;font-weight:700;cursor:pointer;
+}
+.novaUnifiedConsole .novaMediaPageControls button:hover{
+  color:#39ff88;border-color:rgba(57,255,136,.42);
+}
+.novaUnifiedConsole .novaMediaVolumeLabel{
+  display:block;color:rgba(54,217,255,.58);font-size:9px;letter-spacing:1px;
+}
+.novaUnifiedConsole .novaMediaVolumeLabel input{width:100%;margin-top:6px}
+.novaUnifiedConsole .novaMediaVideoList{margin-top:10px}
+.novaUnifiedConsole .novaVideoTrack{
+  display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:8px;align-items:center;
+  width:100%;padding:8px;margin:3px 0;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:rgba(255,255,255,.72);cursor:pointer;text-align:left;
+}
+.novaUnifiedConsole .novaVideoTrack:hover,
+.novaUnifiedConsole .novaVideoTrack.active{
+  background:rgba(54,217,255,.045);border-color:rgba(54,217,255,.16);
+}
+.novaUnifiedConsole .novaYouTubeRow{display:flex;gap:8px;margin-bottom:10px}
+.novaUnifiedConsole .novaYouTubeRow input{
+  flex:1;min-width:0;border:1px solid rgba(54,217,255,.20);border-radius:8px;
+  background:rgba(0,8,14,.75);color:#fff;padding:9px 10px;outline:none;
+}
+.novaUnifiedConsole .novaYouTubeFrameWrap{
+  position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;
+  border:1px solid rgba(54,217,255,.18);
+}
+.novaUnifiedConsole .novaYouTubeFrameWrap iframe{width:100%;height:100%;border:0}
+@media(max-width:700px){
+ .novaUnifiedConsole #novaIntegratedMediaControls{width:94% !important;max-width:94% !important}
+ .novaUnifiedConsole .novaMediaControlRow{gap:5px !important}
+ .novaUnifiedConsole #novaVideoLibraryButton,.novaUnifiedConsole #novaYouTubeButton{min-width:58px !important;font-size:8px}
+}
+
+
+/* NOVA MEDIA HUB — movable workspace */
+.novaUnifiedConsole #novaIntegratedMediaLibrary{
+ position:fixed!important;z-index:5000!important;left:50%!important;top:10%!important;
+ right:auto!important;bottom:auto!important;width:min(780px,76vw)!important;height:min(640px,76vh)!important;
+ transform:translateX(-50%)!important;resize:both!important;overflow:hidden!important;
+}
+.novaUnifiedConsole #novaIntegratedMediaLibrary.novaDragged{transform:none!important}
+.novaUnifiedConsole .novaMediaLibraryHeader{cursor:move!important;user-select:none!important}
+.novaUnifiedConsole .novaHubTabs{display:flex;gap:7px;padding:8px 14px;border-bottom:1px solid rgba(54,217,255,.12)}
+.novaUnifiedConsole .novaHubTabs button{border:1px solid rgba(54,217,255,.2);border-radius:12px;background:rgba(0,10,18,.6);color:#36d9ff;padding:6px 11px;font-size:9px;font-weight:800;cursor:pointer}
+.novaUnifiedConsole .novaHubTabs button.active{color:#39ff88;border-color:rgba(57,255,136,.45)}
+.novaUnifiedConsole #novaMediaLibraryList{overflow:auto!important;min-height:120px}
+.novaUnifiedConsole #novaYouTubeSavedList{max-height:170px;overflow:auto;margin-top:8px}
+.novaUnifiedConsole .novaYtRow{display:flex;gap:7px;align-items:center;padding:6px;border-bottom:1px solid rgba(54,217,255,.08)}
+.novaUnifiedConsole .novaYtRow span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:rgba(255,255,255,.75)}
+.novaUnifiedConsole .novaYtRow button{font-size:8px}
+.novaUnifiedConsole .novaYouTubePlaylistTools{display:flex;gap:7px;margin-top:8px}
+@media(max-width:800px){.novaUnifiedConsole #novaIntegratedMediaLibrary{width:92vw!important;height:72vh!important}}
+
+
+/* ============================================================
+   CLEAN MEDIA + CAMERA WORKSPACE UPDATE
+   ============================================================ */
+
+/* The old column Media Center is gone. */
+.novaLegacyMediaPanel,
+#novaLegacyMediaPanel{
+  display:none !important;
+}
+
+/* Camera controls are pinned to the TOP of the camera panel. */
+#novaCameraPanelSource .cameraControls,
+#novaCameraPanelSource .cameraButtonRow,
+#novaCameraPanelSource .buttonGrid,
+.novaCameraScreen .cameraControls,
+.novaCameraScreen .cameraButtonRow,
+.novaCameraScreen .buttonGrid{
+  order:-20 !important;
+}
+
+/* Camera viewing area defaults large/expanded. */
+#novaCameraPanelSource,
+.novaCameraScreen{
+  min-height:560px !important;
+}
+#novaCameraPanelSource video,
+#novaCameraPanelSource canvas,
+.novaCameraScreen video,
+.novaCameraScreen canvas{
+  width:100% !important;
+  max-height:72vh !important;
+  object-fit:contain !important;
+}
+
+/* POP OUT sits with the permanent NOVA media controls. */
+.novaUnifiedConsole #novaMediaPopoutButton{
+  min-width:72px !important;
+  color:#39ff88 !important;
+  border-color:rgba(57,255,136,.38) !important;
+}
+
+
+/* NOVA HYBRID PLAYER: preserve existing dashboard and orb styling */
+#novaHybridVideoStage[hidden],#novaHybridNowPlaying[hidden]{display:none!important}
+#novaHybridVideoStage{position:relative;z-index:25;width:min(100%,720px);height:clamp(210px,32vw,390px);margin:8px auto 12px;background:#02080e;border:1px solid #29bddd;border-radius:14px;overflow:hidden;box-shadow:0 0 30px #0c9fca33}
+#novaHybridVideoStage video,#novaHybridVideoStage iframe{display:block;width:100%;height:100%;border:0;object-fit:contain;background:#000}
+.novaHybridVideoActive #novaCoreContainer{display:none!important}
+#novaHybridNowPlaying{position:relative;z-index:26;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;color:#55ddf5;text-align:center;padding:7px 12px;font-size:13px;letter-spacing:.04em}
+#novaHybridBackOrb{background:#092633;border:1px solid #2acbe9;color:#a8f1ff;border-radius:7px;padding:7px 12px;cursor:pointer}
+.novaHybridMusicActive #novaOrb{filter:drop-shadow(0 0 18px rgba(29,206,255,.48));animation:novaHybridBreath 1.6s ease-in-out infinite alternate}
+@keyframes novaHybridBreath{from{filter:drop-shadow(0 0 8px rgba(29,206,255,.3))}to{filter:drop-shadow(0 0 25px rgba(29,206,255,.7))}}
+@media(prefers-reduced-motion:reduce){.novaHybridMusicActive #novaOrb{animation:none}}
+
+
+/* NOVA 1.9.13: responsive, fully visible 16:9 video stage */
+#novaHybridVideoStage{
+  box-sizing:border-box !important;
+  width:min(100%, 900px, calc((100dvh - 250px) * 16 / 9)) !important;
+  height:auto !important;
+  aspect-ratio:16 / 9 !important;
+  min-height:0 !important;
+  max-height:calc(100dvh - 250px) !important;
+  margin:6px auto 8px !important;
+  overflow:hidden !important;
+}
+#novaHybridVideoStage iframe,
+#novaHybridVideoStage video{
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  object-fit:contain !important;
+}
+#novaMediaVideoControls #novaHybridBackOrb{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+  min-height:32px;
+  font-weight:700;
+  cursor:pointer;
+}
+#novaMediaVideoControls #novaHybridBackOrb[hidden]{display:none !important;}
+@media(max-height:650px){
+ #novaHybridVideoStage{width:min(100%, calc((100dvh - 185px) * 16 / 9)) !important;max-height:calc(100dvh - 185px) !important;}
+}
+
+</style></head><body><div class="screen"><div class="head"><span>${novaPopupEscape(title)}</span></div><div class="body">${body}</div></div>
+
+
+
+
+</body></html>`);
+  w.document.close();try{w.focus()}catch(e){}
+  return w;
+}
+function novaCommandReferenceHtml(){
+return `<div class="note">Exact NOVA command reference. Type these in SEND TO NOVA or speak them while TALK TO NOVA is enabled.</div>
+<div class="section">SYSTEM / NOVA</div><div class="grid">
+<div class="item"><b>connect / disconnect</b></div><div class="item"><b>status</b></div><div class="item"><b>system test</b></div><div class="item"><b>led on / led off</b></div><div class="item"><b>blink 5</b></div><div class="item"><b>sos</b></div><div class="item"><b>stop</b></div><div class="item"><b>help / commands</b></div></div>
+<div class="section">RSR TRAINER</div><div class="grid">
+<div class="item"><b>trainer led 0–7 on/off</b></div><div class="item"><b>trainer led all on/off</b></div><div class="item"><b>trainer blink 5</b></div><div class="item"><b>trainer sos</b></div><div class="item"><b>trainer morse</b></div></div>
+<div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
+<div class="item"><b>play / pause / stop music</b></div><div class="item"><b>next / previous song</b></div><div class="item"><b>shuffle / repeat</b></div><div class="item"><b>play video</b></div><div class="item"><b>add event ...</b></div><div class="item"><b>search Google for ...</b></div><div class="item"><b>open Google / Gmail / YouTube / Maps / Drive</b></div></div>`;
+}
+
+function novaVoiceCommandReferenceHtml(){
+return `<div class="note">NOVA understands the original exact commands plus natural-language trainer requests. These are examples — wording can vary.</div>
+<div class="section">NOVA INTELLIGENCE — RSR TRAINER</div><div class="grid">
+<div class="item"><b>Turn on the first trainer light.</b><br>First through eighth map to trainer LEDs 0 through 7.</div>
+<div class="item"><b>Turn off the first trainer light.</b></div>
+<div class="item"><b>Turn the third trainer light on.</b></div>
+<div class="item"><b>Turn the third trainer light off.</b></div>
+<div class="item"><b>Turn on all the trainer lights.</b></div>
+<div class="item"><b>Turn off all the trainer lights.</b></div>
+<div class="item"><b>Light up the whole trainer.</b></div>
+<div class="item"><b>Turn the entire trainer off.</b></div>
+<div class="item"><b>Blink the trainer five times.</b></div>
+<div class="item"><b>Flash the trainer three times.</b></div></div>
+<div class="section">EXACT TRAINER VOICE COMMANDS</div><div class="grid">
+<div class="item"><b>trainer led 0–7 on/off</b></div><div class="item"><b>trainer led all on/off</b></div><div class="item"><b>trainer blink 5</b></div><div class="item"><b>trainer sos</b></div><div class="item"><b>trainer morse</b></div></div>
+<div class="section">SYSTEM / NOVA</div><div class="grid">
+<div class="item"><b>connect / disconnect</b></div><div class="item"><b>status</b></div><div class="item"><b>system test</b></div><div class="item"><b>led on / led off</b></div><div class="item"><b>blink 5</b></div><div class="item"><b>sos</b></div><div class="item"><b>stop</b></div><div class="item"><b>help / commands</b></div></div>
+<div class="section">MEDIA / CALENDAR / BROWSER</div><div class="grid">
+<div class="item"><b>play / pause / stop music</b></div><div class="item"><b>next / previous song</b></div><div class="item"><b>shuffle / repeat</b></div><div class="item"><b>play video</b></div><div class="item"><b>add event ...</b></div><div class="item"><b>search Google for ...</b></div><div class="item"><b>open Google / Gmail / YouTube / Maps / Drive</b></div></div>`;
+}
+function openNovaHelpScreen(){openNovaInfoScreen("NOVA HELP",`<div class="grid"><div class="item"><b>TALK TO NOVA</b><br>Voice control.</div><div class="item"><b>NOVA COMMANDS</b><br>Exact command reference.</div><div class="item"><b>VOICE COMMANDS</b><br>Natural-language and voice examples.</div><div class="item"><b>COMMAND HISTORY</b><br>Commands received this session.</div></div>`);}
+function openNovaCommandsScreen(){openNovaInfoScreen("NOVA COMMANDS",novaCommandReferenceHtml());}
+function openNovaVoiceCommandsScreen(){openNovaInfoScreen("NOVA VOICE COMMANDS",novaVoiceCommandReferenceHtml());}
+function openNovaHistoryScreen(){openNovaInfoScreen("NOVA COMMAND HISTORY",novaFullHistoryHtml());}
+
+
+
+/* NOVA SYSTEM — COLLAPSIBLE REFERENCE + FULL EVENT HISTORY */
+const NOVA_HISTORY_KEY="novaFullSystemHistoryV1";
+const NOVA_HISTORY_LIMIT=1000;
+let novaFullHistory=[];
+try{
+  const stored=JSON.parse(localStorage.getItem(NOVA_HISTORY_KEY)||"[]");
+  if(Array.isArray(stored))novaFullHistory=stored.slice(-NOVA_HISTORY_LIMIT);
+}catch(e){}
+function novaCaptureEvent(message,type="system"){
+  const clean=String(message??"").replace(/\s+/g," ").trim();
+  if(!clean)return;
+  const last=novaFullHistory[novaFullHistory.length-1];
+  // Avoid same-message duplication when two display paths emit together.
+  if(last && last.message===clean && Date.now()-last.time<120)return;
+  novaFullHistory.push({time:Date.now(),type:String(type),message:clean});
+  if(novaFullHistory.length>NOVA_HISTORY_LIMIT)novaFullHistory.shift();
+  try{localStorage.setItem(NOVA_HISTORY_KEY,JSON.stringify(novaFullHistory));}catch(e){}
+}
+function novaFullHistoryHtml(){
+  if(!novaFullHistory.length)return '<div class="note">No system events recorded yet.</div>';
+  return novaFullHistory.slice().reverse().map(item=>{
+    const date=new Date(item.time).toLocaleString();
+    return `<div class="historyItem"><span class="time">${novaPopupEscape(date)} [${novaPopupEscape(item.type)}]</span><span class="cmd">${novaPopupEscape(item.message)}</span></div>`;
+  }).join("");
+}
+function novaDownloadHistory(){
+  const entries=Array.isArray(novaFullHistory)?novaFullHistory:[];
+  const lines=['NOVA COMMAND HISTORY','Exported: '+new Date().toLocaleString(),'Total events: '+entries.length,''];
+  entries.forEach(x=>lines.push('['+new Date(x.time).toLocaleString()+'] ['+String(x.type||'system')+'] '+String(x.message||'')));
+  const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='NOVA_Command_History_'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function novaClearHistory(skipConfirmation=false){
+  if(!skipConfirmation && !confirm('Clear NOVA command history? This will permanently remove saved log entries, but will not affect playlists or hardware settings.'))return false;
+  novaFullHistory.length=0;
+  try{localStorage.removeItem(NOVA_HISTORY_KEY)}catch(e){}
+  const lane=document.querySelector('#novaHudTicker .novaActivityEntries');
+  if(lane)lane.replaceChildren();
+  const history=document.getElementById('commandHistory');if(history)history.replaceChildren();
+  return true;
+}
+function novaPopupClearHistory(button){
+  if(!novaClearHistory())return;
+  const doc=button.ownerDocument;const rows=doc.getElementById('novaPopupHistoryRows');
+  if(rows)rows.innerHTML='<div class="note">No system events recorded yet.</div>';
+}
+/* NOVA SYSTEM — unified, individually collapsible system + history screen.
+   History remains owned by the main NOVA window; the popup reads it live. */
+function openNovaSystemScreen(){
+  const help=`<div class="grid"><div class="item"><b>TALK TO NOVA</b><p>Enable voice control on the main dashboard.</p></div><div class="item"><b>NOVA COMMANDS</b><p>Exact commands for hardware and features.</p></div><div class="item"><b>VOICE COMMANDS</b><p>Natural-language examples.</p></div><div class="item"><b>NOVA HISTORY</b><p>Live activity, saved events, download and clear.</p></div></div>`;
+  const panel=(key,name,html,expanded=true)=>`<details class="novaSystemSection" data-nova-section="${key}" ${expanded?'open':''} style="border:1px solid #263241;border-radius:10px;margin:0 0 12px;background:#090e14"><summary style="cursor:pointer;padding:15px 17px;color:#36d9ff;font-weight:800;letter-spacing:1px">${name}</summary><div style="padding:0 16px 16px">${html}</div></details>`;
+  const historyTools=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button class="close" type="button" id="novaSystemDownloadHistory">⬇ DOWNLOAD HISTORY</button><button class="close" type="button" id="novaSystemClearHistory">✕ CLEAR HISTORY</button></div>`;
+  const liveHistory=`<div class="note">Events update automatically while this screen is open.</div><div id="novaSystemLiveRows" style="max-height:300px;overflow:auto;overflow-wrap:anywhere"></div>`;
+  const savedHistory=`${historyTools}<div class="note" id="novaSystemHistoryCount"></div><div id="novaSystemHistoryRows" style="max-height:440px;overflow:auto;overflow-wrap:anywhere"></div>`;
+  const health=`<div class="novaHealthIntro">Live diagnostics from Render and the local relay. Hardware state requires actual device reports.</div>
+    <div class="novaHealthGrid">
+      <div class="novaHealthItem" id="novaHealthCloud">CLOUD SERVER <strong>CHECKING</strong><small>Render API</small></div>
+      <div class="novaHealthItem" id="novaHealthRelay">LOCAL RELAY <strong>UNKNOWN</strong><small>Waiting for heartbeat</small></div>
+      <div class="novaHealthItem" id="novaHealthSerial">SERIAL CONNECTION <strong>UNKNOWN</strong><small>Awaiting relay telemetry</small></div>
+      <div class="novaHealthItem" id="novaHealthBrowserUSB">DIRECT BROWSER USB <strong>UNKNOWN</strong><small>Checking this browser session</small></div>
+      <div class="novaHealthItem" id="novaHealthBoard">AMOMII ONE / ARDUINO <strong>UNKNOWN</strong><small>Awaiting board-specific reply</small></div>
+      <div class="novaHealthItem" id="novaHealthTrainer">RSR TRAINER <strong>UNKNOWN</strong><small>Last hardware response</small></div>
+      <div class="novaHealthItem" id="novaHealthCommands">COMMAND QUEUE <strong>UNKNOWN</strong><small>Waiting for server</small></div>
+    </div><div class="novaHealthFooter" id="novaHealthFooter">Awaiting first check…</div>
+    <button type="button" class="close" id="novaHealthRefresh">REFRESH HEALTH</button>`;
+  const body=
+    panel('health','NOVA SYSTEM HEALTH',health)+
+    panel('live','NOVA LIVE ACTIVITY',liveHistory)+
+    panel('history','NOVA HISTORY',savedHistory)+
+    panel('help','NOVA HELP',help)+
+    panel('commands','NOVA COMMANDS',novaCommandReferenceHtml())+
+    panel('voice','NOVA VOICE COMMANDS',novaVoiceCommandReferenceHtml());
+  // Reuse NOVA's existing system popup rather than creating a competing window.
+  const w=openNovaInfoScreen('NOVA SYSTEM',body);
+  if(!w || w.closed)return;
+  const doc=w.document;
+  // NOVA SYSTEM uses the native browser window controls. Keep one panel toggle
+  // in the header rather than a separate toolbar and a duplicate CLOSE button.
+  const popupHeader=doc.querySelector('.screen > .head');
+  if(popupHeader){
+    const duplicateClose=popupHeader.querySelector('button[onclick="window.close()"]');
+    duplicateClose?.remove();
+    const headerControls=doc.createElement('div');
+    headerControls.className='novaSystemHeaderControls';
+    const headerToggle=doc.createElement('button');
+    headerToggle.type='button';
+    headerToggle.className='close';
+    headerToggle.id='novaSystemToggleAll';
+    headerToggle.textContent='SHOW ALL PANELS';
+    headerControls.appendChild(headerToggle);
+    popupHeader.appendChild(headerControls);
+    const headerStyle=doc.createElement('style');
+    headerStyle.textContent='.novaSystemHeaderControls{display:flex;align-items:center;gap:8px;margin-left:auto}.novaSystemHeaderControls button{white-space:nowrap;font-size:12px;letter-spacing:0}.screen>.head{gap:12px;flex-wrap:wrap}@media(max-width:420px){.novaSystemHeaderControls{margin-left:0}}';
+    doc.head.appendChild(headerStyle);
+  }
+  const healthStyle=doc.createElement('style');
+  healthStyle.textContent=`.novaHealthIntro,.novaHealthFooter{font-size:12px;color:#91a9b8;margin:10px 0 14px}.novaHealthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.novaHealthItem{background:#101923;border:1px solid #2b3c4c;border-radius:8px;padding:13px;color:#8da7b8;font-size:11px;letter-spacing:1px}.novaHealthItem strong{display:block;margin:8px 0;color:#ffd84d;font-size:16px}.novaHealthItem small{display:block;color:#788899;letter-spacing:0}.novaHealthItem[data-state="online"] strong,.novaHealthItem[data-state="activity"] strong{color:#39ff88}.novaHealthItem[data-state="offline"] strong{color:#ff5570}.novaHealthItem[data-state="unknown"] strong{color:#ffd84d}@media(max-width:650px){.novaHealthGrid{grid-template-columns:1fr}}`;
+  doc.head.appendChild(healthStyle);
+  const sections=Array.from(doc.querySelectorAll('.novaSystemSection'));
+  const preferenceKey='novaSystemPanelVisibilityV1';
+  let prefs={};try{prefs=JSON.parse(localStorage.getItem(preferenceKey)||'{}')||{}}catch(e){}
+  const save=()=>{try{localStorage.setItem(preferenceKey,JSON.stringify(prefs))}catch(e){}};
+  const toggleAllButton=doc.getElementById('novaSystemToggleAll');
+  const updateToggleAllButton=()=>{
+    if(!toggleAllButton)return;
+    const allOpen=sections.every(section=>section.open);
+    const label=allOpen?'HIDE ALL PANELS':'SHOW ALL PANELS';
+    toggleAllButton.textContent=label;
+    toggleAllButton.setAttribute('aria-label',label);
+  };
+  sections.forEach(section=>{
+    const key=section.dataset.novaSection;
+    if(typeof prefs[key]==='boolean')section.open=prefs[key];
+    section.addEventListener('toggle',()=>{prefs[key]=section.open;save();updateToggleAllButton()});
+  });
+  const setAll=visible=>{
+    sections.forEach(section=>{section.open=visible;prefs[section.dataset.novaSection]=visible});
+    save();
+    updateToggleAllButton();
+  };
+  toggleAllButton?.addEventListener('click',()=>setAll(!sections.every(section=>section.open)));
+  updateToggleAllButton();
+  doc.getElementById('novaSystemDownloadHistory')?.addEventListener('click',()=>novaDownloadHistory());
+  // Confirm inside the NOVA SYSTEM popup: browser dialogs from the opener
+  // may be suppressed while the popup has focus.
+  const clearHistoryButton=doc.getElementById('novaSystemClearHistory');
+  let clearConfirmTimer=null;
+  clearHistoryButton?.addEventListener('click',()=>{
+    if(clearHistoryButton.dataset.confirmClear!=='yes'){
+      clearHistoryButton.dataset.confirmClear='yes';
+      clearHistoryButton.textContent='⚠ CONFIRM CLEAR HISTORY';
+      clearHistoryButton.title='Click again to permanently delete saved history';
+      clearHistoryButton.setAttribute('aria-label','Confirm clear NOVA history');
+      if(clearConfirmTimer)clearTimeout(clearConfirmTimer);
+      clearConfirmTimer=setTimeout(()=>{
+        if(w.closed)return;
+        clearHistoryButton.dataset.confirmClear='';
+        clearHistoryButton.textContent='✕ CLEAR HISTORY';
+        clearHistoryButton.title='';
+        clearHistoryButton.setAttribute('aria-label','Clear NOVA history');
+      },8000);
+      return;
+    }
+    if(clearConfirmTimer)clearTimeout(clearConfirmTimer);
+    clearHistoryButton.dataset.confirmClear='';
+    clearHistoryButton.textContent='✕ CLEAR HISTORY';
+    clearHistoryButton.title='';
+    clearHistoryButton.setAttribute('aria-label','Clear NOVA history');
+    if(novaClearHistory(true))refreshHistory(true);
+  });
+  const esc=value=>novaPopupEscape(value);
+  let lastSignature='';
+  function refreshHistory(force=false){
+    if(w.closed)return;
+    const entries=Array.isArray(novaFullHistory)?novaFullHistory:[];
+    const last=entries[entries.length-1];
+    const signature=entries.length+'|'+(last?.time||0)+'|'+(last?.message||'');
+    if(!force&&signature===lastSignature)return;
+    lastSignature=signature;
+    const render=items=>items.length?items.slice().reverse().map(item=>`<div class="historyItem"><span class="time">${esc(new Date(item.time).toLocaleString())} [${esc(item.type)}]</span><span class="cmd">${esc(item.message)}</span></div>`).join(''):'<div class="note">No system events recorded yet.</div>';
+    const live=doc.getElementById('novaSystemLiveRows');
+    const history=doc.getElementById('novaSystemHistoryRows');
+    if(live)live.innerHTML=render(entries.slice(-35));
+    if(history)history.innerHTML=render(entries);
+    const count=doc.getElementById('novaSystemHistoryCount');
+    if(count)count.textContent=entries.length+' SAVED EVENTS';
+  }
+  // The health panel is deliberately independent of older history/status widgets.
+  let healthInFlight=false;
+  const setHealth=(id,state,detail)=>{
+    const el=doc.getElementById(id);if(!el)return;
+    const strong=el.querySelector('strong'),small=el.querySelector('small');
+    strong.textContent=state;small.textContent=detail;
+    el.dataset.state=state.toLowerCase();
+  };
+  async function refreshHealth(){
+    if(w.closed||healthInFlight)return;
+    healthInFlight=true;
+    try{
+      if(!window.NovaSecurity||!NovaSecurity.isOwner()){
+        ['novaHealthCloud','novaHealthRelay','novaHealthSerial','novaHealthBrowserUSB','novaHealthBoard','novaHealthTrainer','novaHealthCommands'].forEach(id=>setHealth(id,'UNKNOWN','Owner sign-in required'));
+        doc.getElementById('novaHealthFooter').textContent='Sign in to NOVA to access private diagnostics.';
+        return;
+      }
+      const response=await NovaSecurity.request('/status',{method:'GET'});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.json();
+      setHealth('novaHealthCloud','ONLINE','Render status endpoint responding');
+      const relay=data.relay||{};
+      setHealth('novaHealthRelay',relay.online?'ONLINE':'OFFLINE',relay.online?`Heartbeat ${relay.age_seconds}s ago`:'No recent relay heartbeat');
+      const serialName=String(relay.serial_port||relay.port||'COM9');
+      const portDetail=!relay.online?'Relay offline — serial state unknown':
+        relay.serial_open?`${serialName}: OPEN (device response not implied)`:`${serialName}: NOT OPEN`;
+      setHealth('novaHealthSerial',!relay.online?'UNKNOWN':relay.serial_open?'OPEN':'OFFLINE',portDetail);
+      // Web Serial and the Python relay are separate connections. Do not open a port to check it.
+      const directPortOpen=!!(port && (port.readable || port.writable));
+      setHealth('novaHealthBrowserUSB',directPortOpen?'OPEN':'NOT CONNECTED',
+        !('serial' in navigator)?'Web Serial unsupported in this browser':
+        directPortOpen?'Browser has an open serial port':'No direct Web Serial session; cloud/relay can still work');
+      // Browser-side observations are tied to actual parsed serial responses.
+      // A connected COM port or successful command queue does not prove device health.
+      const observed=window.NovaHardwareHealth||{};
+      const secondsSince=stamp=>stamp?Math.max(0,Math.floor((Date.now()-stamp)/1000)):null;
+      const boardAge=secondsSince(observed.boardRx);
+      const trainerAge=secondsSince(observed.trainerRx);
+      const boardFresh=relay.online&&relay.serial_open&&boardAge!==null&&boardAge<60;
+      const trainerFresh=relay.online&&relay.serial_open&&trainerAge!==null&&trainerAge<60;
+      const boardEvidence=boardFresh?`Verified board reply ${boardAge}s ago${observed.boardTest?' · Last test: '+observed.boardTest:''}`:
+        (boardAge!==null?`Last verified board reply ${boardAge}s ago (stale)`:'No board-specific reply received in this session');
+      setHealth('novaHealthBoard',!relay.online?'UNKNOWN':!relay.serial_open?'OFFLINE':boardFresh?'ONLINE':'UNKNOWN',boardEvidence);
+      const trainerEvidence=trainerFresh?`Trainer reply ${trainerAge}s ago${observed.trainerTest?' · Last test: '+observed.trainerTest:''}`:
+        (trainerAge!==null?`Last trainer reply ${trainerAge}s ago (stale)`:'No trainer-specific reply received in this session');
+      setHealth('novaHealthTrainer',!relay.online?'UNKNOWN':!relay.serial_open?'OFFLINE':trainerFresh?'ONLINE':'UNKNOWN',trainerEvidence);
+      setHealth('novaHealthCommands','ONLINE',`${data.commands_pending ?? 'Unknown'} queued · ${data.responses_pending ?? 'Unknown'} responses pending`);
+      doc.getElementById('novaHealthFooter').textContent='Last checked: '+new Date().toLocaleTimeString()+(relay.last_error?' · Relay error: '+relay.last_error:'');
+    }catch(error){
+      setHealth('novaHealthCloud','OFFLINE','Status request failed');
+      ['novaHealthRelay','novaHealthSerial','novaHealthBrowserUSB','novaHealthBoard','novaHealthTrainer','novaHealthCommands'].forEach(id=>setHealth(id,'UNKNOWN','Cannot verify without cloud status'));
+      doc.getElementById('novaHealthFooter').textContent='Health check failed: '+error.message;
+    }finally{healthInFlight=false}
+  }
+  doc.getElementById('novaHealthRefresh')?.addEventListener('click',refreshHealth);
+  refreshHealth();
+  const healthTimer=setInterval(()=>{if(w.closed){clearInterval(healthTimer);return}refreshHealth()},5000);
+  w.addEventListener('pagehide',()=>clearInterval(healthTimer),{once:true});
+  refreshHistory(true);
+  // Keep popup synced to the existing persistent NOVA event history.
+  const timer=setInterval(()=>{if(w.closed){clearInterval(timer);return}refreshHistory()},1000);
+  w.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+}
+
+/* NOVA IRIS LIVE DASHBOARD + CALENDAR POPUP */
+let novaIrisLastResponse="NOVA READY.";
+const novaSystemFeed=[];
+const NOVA_SYSTEM_FEED_LIMIT=8;
+
+function novaFormatSystemLine(message){
+  let clean=String(message||"").replace(/\s+/g," ").trim();
+  if(!clean)return "";
+
+  /* NOVA is the system, so fold old Assistant/System-style identity into NOVA. */
+  clean=clean.replace(/^Assistant:\s*/i,"Assistant: ");
+
+  const now=new Date();
+  const stamp=now.toLocaleTimeString(undefined,{
+    hour:"numeric",
+    minute:"2-digit",
+    second:"2-digit"
+  });
+
+  return `[${stamp}] ${clean}`;
+}
+
+function novaRenderSystemFeed(){
+  const response=document.getElementById("novaIrisResponse");
+  if(!response)return;
+
+  response.innerHTML=novaSystemFeed
+    .map(line=>{
+      const div=document.createElement("div");
+      div.textContent=line;
+      return div.outerHTML;
+    })
+    .join("");
+
+  response.scrollTop=response.scrollHeight;
+}
+
+function novaIrisSetResponse(message,duration=0){
+  const clean=String(message||"").replace(/\s+/g," ").trim();
+  if(!clean)return;
+
+  const line=novaFormatSystemLine(
+    /^NOVA:/i.test(clean)
+      ? clean
+      : `NOVA: ${clean}`
+  );
+
+  novaIrisLastResponse=line;
+  novaSystemFeed.push(line);
+
+  while(novaSystemFeed.length>NOVA_SYSTEM_FEED_LIMIT){
+    novaSystemFeed.shift();
+  }
+
+  novaRenderSystemFeed();
+}
+
+function novaSystemLog(message){
+  novaCaptureEvent(message,"response");
+  const clean=String(message||"").replace(/\s+/g," ").trim();
+  if(!clean)return;
+
+  const line=novaFormatSystemLine(clean);
+  novaSystemFeed.push(line);
+
+  while(novaSystemFeed.length>NOVA_SYSTEM_FEED_LIMIT){
+    novaSystemFeed.shift();
+  }
+
+  novaRenderSystemFeed();
+}
+
+function updateNovaIrisDashboard(){
+  const primary=document.getElementById("novaIrisPrimary");
+  if(primary)primary.textContent="NOVA";
+
+  if(!novaSystemFeed.length){
+    novaSystemLog("NOVA: System ready.");
+  }
+}
+
+function setNovaIrisWeather(text){}
+
+/* Capture NOVA spoken responses in the IRIS. */
+const novaOriginalSpeak=speak;
+speak=function(text){novaIrisSetResponse(text);return novaOriginalSpeak.apply(this,arguments)};
+
+
+
+
+
+setInterval(updateNovaIrisDashboard,1000);
+document.addEventListener("DOMContentLoaded",()=>{
+  updateNovaIrisDashboard();
+  const a=document.getElementById("audioPlayer");
+  if(a)["play","pause","ended","loadedmetadata"].forEach(evt=>a.addEventListener(evt,updateNovaIrisDashboard));
+});
+
+
+
+/* ============================================================
+   NOVA PANEL ORDER
+   Drag panels by their headers. Order is saved locally.
+   ============================================================ */
+const NOVA_PANEL_ORDER_KEY="novaPanelOrderV1";
+let novaDraggedPanel=null;
+
+function novaPanelKey(panel){
+  if(!panel)return "";
+  if(panel.id)return `id:${panel.id}`;
+
+  const header=panel.querySelector(":scope > .panelHeader");
+  const title=header
+    ? header.textContent.replace(/⋮⋮/g,"").trim()
+    : "";
+
+  return title ? `title:${title}` : "";
+}
+
+function saveNovaPanelOrder(){
+  const stack=document.querySelector(".novaPanelStack");
+  if(!stack)return;
+
+  const order=Array.from(
+    stack.querySelectorAll(":scope > .panel")
+  )
+    .map(novaPanelKey)
+    .filter(Boolean);
+
+  localStorage.setItem(
+    NOVA_PANEL_ORDER_KEY,
+    JSON.stringify(order)
+  );
+}
+
+function restoreNovaPanelOrder(){
+  const stack=document.querySelector(".novaPanelStack");
+  if(!stack)return;
+
+  let order=[];
+  try{
+    order=JSON.parse(
+      localStorage.getItem(NOVA_PANEL_ORDER_KEY) || "[]"
+    );
+  }catch(error){
+    order=[];
+  }
+
+  if(!Array.isArray(order) || !order.length){
+    return;
+  }
+
+  const panels=Array.from(
+    stack.querySelectorAll(":scope > .panel")
+  );
+
+  const byKey=new Map(
+    panels.map(panel=>[novaPanelKey(panel),panel])
+  );
+
+  order.forEach(key=>{
+    const panel=byKey.get(key);
+    if(panel){
+      stack.appendChild(panel);
+      byKey.delete(key);
+    }
+  });
+
+  /* Any future/new panels not in the saved order remain available. */
+  byKey.forEach(panel=>stack.appendChild(panel));
+}
+
+function initializeNovaPanelReordering(){
+  const stack=document.querySelector(".novaPanelStack");
+  if(!stack)return;
+
+  restoreNovaPanelOrder();
+
+  const panels=Array.from(
+    stack.querySelectorAll(":scope > .panel")
+  );
+
+  panels.forEach(panel=>{
+    const header=panel.querySelector(":scope > .panelHeader");
+    if(!header)return;
+
+    header.draggable=true;
+    header.title="Drag to rearrange this panel";
+
+    header.addEventListener("dragstart",event=>{
+      novaDraggedPanel=panel;
+      panel.classList.add("novaPanelDragging");
+
+      if(event.dataTransfer){
+        event.dataTransfer.effectAllowed="move";
+        event.dataTransfer.setData("text/plain",novaPanelKey(panel));
+      }
+    });
+
+    header.addEventListener("dragend",()=>{
+      panel.classList.remove("novaPanelDragging");
+      panels.forEach(p=>p.classList.remove("novaPanelDropTarget"));
+      novaDraggedPanel=null;
+      saveNovaPanelOrder();
+    });
+
+    panel.addEventListener("dragover",event=>{
+      if(!novaDraggedPanel || novaDraggedPanel===panel)return;
+      event.preventDefault();
+      panel.classList.add("novaPanelDropTarget");
+
+      if(event.dataTransfer){
+        event.dataTransfer.dropEffect="move";
+      }
+    });
+
+    panel.addEventListener("dragleave",()=>{
+      panel.classList.remove("novaPanelDropTarget");
+    });
+
+    panel.addEventListener("drop",event=>{
+      if(!novaDraggedPanel || novaDraggedPanel===panel)return;
+      event.preventDefault();
+
+      panel.classList.remove("novaPanelDropTarget");
+
+      const rect=panel.getBoundingClientRect();
+      const after=event.clientY > rect.top + rect.height/2;
+
+      if(after){
+        panel.after(novaDraggedPanel);
+      }else{
+        panel.before(novaDraggedPanel);
+      }
+
+      saveNovaPanelOrder();
+    });
+  });
+}
+
+document.addEventListener(
+  "DOMContentLoaded",
+  initializeNovaPanelReordering
+);
+
+
+function initializeNovaAlwaysAliveDisplay(){
+  updateNovaIrisDashboard();
+
+
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeNovaAlwaysAliveDisplay,
+    {once:true}
+  );
+}else{
+  initializeNovaAlwaysAliveDisplay();
+}
+
+
+
+function initializeNovaSystemStream(){
+
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeNovaSystemStream,
+    {once:true}
+  );
+}else{
+  initializeNovaSystemStream();
+}
+
+
+function initializeNovaPersistentTicker(){
+  setTimeout(()=>{
+    novaPersistentTickerPush("Command Center initialized.");
+  },250);
+
+  setTimeout(()=>{
+    novaPersistentTickerPush("NOVA system ticker online.");
+  },850);
+
+  setTimeout(()=>{
+    novaPersistentTickerPush("RUNNING SYSTEM LIST ACTIVE • COMMANDS • STATUS • RESPONSES • MUSIC");
+  },1450);
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeNovaPersistentTicker,
+    {once:true}
+  );
+}else{
+  initializeNovaPersistentTicker();
+}
+
+
+
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="modules/nova-security.js?v=2"></script>
+<script src="hardware/nova-hardware.js?v=3-voice-quiet"></script>
+<script src="hardware/amomii-one/amomii-one.js?v=1.0.0"></script>
+<script src="modules/nova-browser.js"></script>
+<script src="modules/nova-calendar.js?v=outlook-mail-edit3"></script>
+<script src="modules/nova-mail.js?v=2"></script>
+<script src="modules/nova-mail-voice.js?v=2"></script>
+<script src="modules/nova-camera.js"></script>
+<script src="modules/nova-media.js?v=8"></script>
+<script src="modules/nova-lyrics-ticker.js?v=2"></script>
+<script src="modules/nova-universal.js?v=1.9.24"></script>
+<script src="intelligence/nova-intelligence.js"></script>
+<script>
+/* Layout-only bridge: preserve media module's scoped initialization and its live event handlers. */
+window.addEventListener("load", function () {
+  const card = document.getElementById("novaMediaNowCard");
+  const header = document.querySelector(".app > header");
+  if (card && header && card.parentElement !== header) {
+    header.appendChild(card);
+  }
+}, {once:true});
+</script>
+
+<script>
+/* NOVA consolidated workspace: relocate existing DOM only after all scripts initialize.
+   Preserve original media initialization scope, IDs, listeners and playlist storage. */
+window.addEventListener('load', function () {
+  const rail = document.getElementById('novaMediaRight');
+  const stack = document.querySelector('.novaPanelStack');
+  if (!rail || !stack) return;
+
+  const library = document.querySelector('#novaMediaLeft .novaMediaBox');
+  const libraryTitle = library?.querySelector('h2');
+  if (libraryTitle && !libraryTitle.dataset.novaCollapseReady) {
+    libraryTitle.dataset.novaCollapseReady = '1';
+    libraryTitle.classList.add('novaLibraryCollapse');
+    libraryTitle.setAttribute('role','button');
+    libraryTitle.setAttribute('tabindex','0');
+    libraryTitle.setAttribute('aria-expanded','true');
+    const toggleLibrary = () => {
+      const closed = library.classList.toggle('novaLibraryClosed');
+      libraryTitle.setAttribute('aria-expanded', String(!closed));
+    };
+    libraryTitle.addEventListener('click',toggleLibrary);
+    libraryTitle.addEventListener('keydown',e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLibrary(); }
+    });
+  }
+
+  // Playlist is a single expandable panel, preserving all child controls.
+  const playlist = rail.querySelector('.novaCombinedPlaylist');
+  if (playlist) {
+    const title = playlist.querySelector('h2');
+    if (title && !title.dataset.novaCollapseReady) {
+      title.dataset.novaCollapseReady = '1';
+      title.classList.add('novaPlaylistCollapse');
+      title.setAttribute('role', 'button');
+      title.setAttribute('tabindex', '0');
+      title.setAttribute('aria-expanded', 'true');
+      const toggle = () => {
+        const closed = playlist.classList.toggle('novaPlaylistClosed');
+        title.setAttribute('aria-expanded', String(!closed));
+      };
+      title.addEventListener('click', toggle);
+      title.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    }
+  }
+
+  // Existing browser and trainer panels have their own generic collapse
+  // listeners already registered at DOMContentLoaded; DO NOT attach again.
+  const names = new Set([
+    'NOVA BROWSER',
+    'AMOMII HARDWARE CONTROLLER',
+    'RSR TRAINER ONE CONTROLLER',
+    'PORTABLE TRAINER CONTROLLER'
+  ]);
+  Array.from(stack.querySelectorAll(':scope > .panel')).forEach(panel => {
+    const header = panel.querySelector(':scope > .panelHeader');
+    // The collapse initializer inserts an arrow <span> into simple headers.
+    // Match the original heading by prefix instead of reading that arrow.
+    const headingText = (header?.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const name = Array.from(names).find(label => headingText.startsWith(label));
+    if (!name) return;
+    panel.classList.add('novaRightPanel');
+    rail.appendChild(panel);
+    const body = header?.nextElementSibling;
+    if (body && body.classList.contains('panelBody')) {
+      body.classList.add('collapsed');
+      header.classList.remove('expanded');
+      // The generic collapse system initializes on DOMContentLoaded. If this
+      // panel lacks a handler, use the existing toggleGenericPanel function.
+      if (!header.classList.contains('genericCollapseHeader') &&
+          !header.hasAttribute('onclick')) {
+        header.classList.add('genericCollapseHeader');
+        body.classList.add('genericCollapseBody');
+        header.addEventListener('click', () => window.toggleGenericPanel?.(header));
+      }
+    }
+  });
+
+  // Keep camera video/select/canvas DOM available to the camera button.
+  const camera = document.getElementById('novaCameraPanelSource');
+  if (camera) camera.style.display = 'none';
+}, {once:true});
+</script>
+
+<script>
+/* NOVA Adaptive UI: initialize after the universal module binds existing IDs. */
+window.addEventListener('load',function(){
+ const header=document.querySelector('.app > header .headerNovaControls .buttonGrid');
+ const host=document.getElementById('novaPermanentMedia');
+ const card=document.getElementById('novaMediaNowCard');
+ const left=document.getElementById('novaMediaLeft');
+ const right=document.getElementById('novaMediaRight');
+ const consoleEl=document.querySelector('.novaUnifiedConsole');
+ if(!header||!host||!card||!left||!right||!consoleEl)return;
+ // NOVA 1.9.2: Electric Media Mode uses the existing adaptive theme variables.
+ // No changes to the media engine, playlist IDs, or playback handlers.
+ let mediaModeTimer=null;
+ let mediaModeIndex=0;
+ let mediaModeButton=null;
+ const mediaColors=[
+  ['#00e5ff','0,229,255'], // electric cyan
+  ['#317dff','49,125,255'], // electric blue
+  ['#9857ff','152,87,255'], // ultraviolet
+  ['#ff3cac','255,60,172'], // hot pink
+  ['#ff375f','255,55,95'],  // neon red
+  ['#ff8b24','255,139,36'], // plasma orange
+  ['#f9f000','249,240,0'], // electric yellow
+  ['#61ff36','97,255,54'], // neon green
+  ['#00ffb3','0,255,179']  // electric mint
+ ];
+ const applyMediaColor=()=>{
+  const [hex,rgb]=mediaColors[mediaModeIndex%mediaColors.length];
+  document.body.style.setProperty('--nova-electric',hex);
+  document.body.style.setProperty('--nova-electric-rgb',rgb);
+  mediaModeIndex++;
+ };
+ const stopMediaMode=()=>{
+  if(mediaModeTimer!==null){clearInterval(mediaModeTimer);mediaModeTimer=null;}
+  document.body.classList.remove('novaElectricMediaMode');
+  document.body.style.removeProperty('--nova-electric');
+  document.body.style.removeProperty('--nova-electric-rgb');
+  if(mediaModeButton){mediaModeButton.setAttribute('aria-pressed','false');mediaModeButton.textContent='⚡ MEDIA MODE';}
+ };
+ const theme=mode=>{
+  if(mode!=='media' && mediaModeTimer!==null)stopMediaMode();
+  document.body.dataset.novaTheme=mode;
+ };
+ const toggleMediaMode=()=>{
+  if(mediaModeTimer!==null){stopMediaMode();theme('media');return;}
+  theme('media');
+  mediaModeIndex=0;
+  document.body.classList.add('novaElectricMediaMode');
+  applyMediaColor();
+  mediaModeTimer=setInterval(applyMediaColor,1300);
+  if(mediaModeButton){mediaModeButton.setAttribute('aria-pressed','true');mediaModeButton.textContent='⚡ MEDIA MODE ON';}
+ };
+ theme('nova');
+ const oldControls=card.querySelector('.novaTopPlayback');
+ const player=document.createElement('div');player.className='novaAdaptivePlayer';player.setAttribute('aria-label','NOVA universal playback');
+ if(oldControls){
+   player.appendChild(oldControls);const originalBar=document.getElementById('novaIntegratedMediaControls');if(originalBar){originalBar.appendChild(player);}else{consoleEl.querySelector('.novaLeftHome')?.appendChild(player);}
+   const rows=oldControls.querySelectorAll('.novaMediaRow');
+   if(rows[0]){
+     const b=rows[0].querySelectorAll('button');
+     ['◀◀','▶','■','▶▶'].forEach((label,i)=>{if(b[i]){b[i].textContent=label;b[i].title=['Previous','Play / Pause','Stop','Next'][i];b[i].setAttribute('aria-label',b[i].title);}});
+   }
+   if(rows[1]){
+     const divider=document.createElement('span');divider.className='novaPlayerDivider';rows[1].before(divider);
+     const divider2=document.createElement('span');divider2.className='novaPlayerDivider';rows[1].after(divider2);
+   }
+   const seek=document.getElementById('seek');
+   if(seek){
+     const clock=document.createElement('span');clock.className='novaSeekClock';clock.textContent='0:00';seek.before(clock);
+     const duration=document.createElement('span');duration.className='novaSeekClock';duration.textContent='--:--';seek.after(duration);
+     const fmt=n=>{if(!Number.isFinite(n))return '--:--';return Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0');};
+     let youtubeClock=null;
+     window.addEventListener('nova:playback-clock',event=>{
+       const detail=event.detail||{};
+       if(detail.type==='youtube' && Number.isFinite(detail.currentTime) && Number.isFinite(detail.duration) && detail.duration>0){
+         youtubeClock={currentTime:detail.currentTime,duration:detail.duration,updatedAt:Date.now()};
+         clock.textContent=fmt(detail.currentTime);
+         duration.textContent=fmt(detail.duration);
+       }
+     });
+     setInterval(()=>{
+       const playing=host.querySelector('#novaNativeAudioStage audio, #novaNativeAudioStage video')||document.querySelector('#novaHybridVideoStage video');
+       if(playing&&Number.isFinite(playing.duration)){clock.textContent=fmt(playing.currentTime);duration.textContent=fmt(playing.duration);}
+       else if(youtubeClock && Date.now()-youtubeClock.updatedAt<2000){clock.textContent=fmt(youtubeClock.currentTime);duration.textContent=fmt(youtubeClock.duration);}
+       else{clock.textContent='0:00';duration.textContent='--:--';}
+       // Playback button is owned by nova-universal.js; do not overwrite its symbol here.
+     },650);
+   }
+ }
+ // NOVA 1.9.3: ticker listens to real media state, not its own text.
+ const now=document.getElementById('now');
+ if(now){
+   const welcome='WELCOME TO NOVA!  ⚡  SYSTEM READY';
+   let currentTitle='',currentState='stopped',lastPaint='';
+   const paint=()=>{
+     const label=currentState==='playing'&&currentTitle?'♫ NOW PLAYING  •  '+currentTitle:welcome;
+     if(label===lastPaint)return;
+     lastPaint=label;
+     now.textContent=label;
+     now.classList.toggle('novaNowPlayingActive',currentState==='playing'&&!!currentTitle);
+     now.classList.remove('novaMarqueeRun');void now.offsetWidth;now.classList.add('novaMarqueeRun');
+   };
+   window.addEventListener('nova:media-state',event=>{
+     const detail=event.detail||{};
+     currentState=detail.state||'stopped';
+     if(detail.title)currentTitle=detail.title.replace(/^NOW PLAYING:\s*/i,'');
+     if(currentState==='stopped')currentTitle='';
+     paint();
+   });
+   const trackFromLegacy=()=>{
+     const el=[...document.querySelectorAll('audio,video')].find(el=>el.id!=='desktopCameraVideo'&&!el.paused&&!el.ended&&el.readyState>1);
+     if(!el)return false;
+     const info=(document.getElementById('novaMusicInfoTitle')?.textContent||'').trim();
+     const selected=(document.querySelector('#musicList .active, #musicList .selected')?.textContent||'').trim();
+     const file=el.currentSrc?decodeURIComponent(el.currentSrc.split('/').pop().split('?')[0]):'';
+     currentTitle=currentTitle||info||selected||((file&&!file.startsWith('blob:'))?file:'MEDIA PLAYING');
+     currentState='playing';paint();return true;
+   };
+   paint();
+   setInterval(()=>{
+     const active=document.querySelector('#novaNativeAudioStage audio, #novaNativeAudioStage video, #novaHybridVideoStage video');
+     if(active){
+       if(active.paused&&currentState==='playing'){currentState='paused';paint();}
+       else if(!active.paused&&currentState==='paused'){currentState='playing';paint();}
+       return;
+     }
+     if(currentState==='stopped'||currentState==='paused')trackFromLegacy();
+   },750);
+ }
+ // Preserve the original live DOM and playlist listeners; only change its presentation.
+ const panels={};
+ const makeFloat=(key,node,label)=>{
+   if(!node)return;
+   const shell=document.createElement('div');shell.className='novaFloatPanel';shell.hidden=true;shell.dataset.novaPanel=key;
+   shell.setAttribute('aria-label',label);
+   const close=document.createElement('button');close.type='button';close.className='novaFloatClose';close.textContent='×';close.title='Close '+label;
+   close.addEventListener('click',()=>{shell.hidden=true;document.querySelectorAll('.novaGroupButton').forEach(b=>b.setAttribute('aria-pressed','false'));theme('nova');});
+   if(key==='library'||key==='playlists'){
+   close.addEventListener('click',()=>{
+     if(panels.library)panels.library.hidden=true;
+     if(panels.playlists)panels.playlists.hidden=true;
+     document.querySelectorAll('.novaGroupButton').forEach(b=>{if(b.textContent==='MEDIA')b.setAttribute('aria-pressed','false');});
+   });
+ }
+ shell.appendChild(node);shell.appendChild(close);document.body.appendChild(shell);
+   node.style.display='';panels[key]=shell;
+   const handle=node.querySelector('.panelHeader, h2');
+   if(handle){let origin=null;handle.addEventListener('pointerdown',e=>{
+     if(e.target.closest('button'))return;origin={x:e.clientX,y:e.clientY,left:shell.offsetLeft,top:shell.offsetTop};handle.setPointerCapture?.(e.pointerId);
+   });handle.addEventListener('pointermove',e=>{if(!origin)return;shell.style.left=Math.max(0,origin.left+e.clientX-origin.x)+'px';shell.style.top=Math.max(0,origin.top+e.clientY-origin.y)+'px';});
+   ['pointerup','pointercancel'].forEach(ev=>handle.addEventListener(ev,()=>{origin=null;}));}
+ };
+ // One combined MEDIA window. Move existing playlist DOM; preserve every ID and listener.
+ const playlistSection=right.querySelector('.novaCombinedPlaylist');
+ if(playlistSection){
+   const combined=document.createElement('div');
+   combined.className='novaUnifiedMediaBody';
+   const librarySection=left.querySelector('.novaMediaBox');
+   if(librarySection)combined.appendChild(librarySection);
+   combined.appendChild(playlistSection);
+   left.appendChild(combined);
+ }
+ // NOVA MEDIA CENTER: wrap existing live controls in collapsible sections.
+ // Preserve every original control ID and listener by moving, never cloning, nodes.
+ const unified=left.querySelector('.novaUnifiedMediaBody');
+ if(unified && !unified.dataset.novaSectionsReady){
+   unified.dataset.novaSectionsReady='1';
+   const librarySection=unified.querySelector('.novaMediaBox:not(.novaCombinedPlaylist)');
+   const playlistSection=unified.querySelector('.novaCombinedPlaylist');
+   const toolbar=document.createElement('div');toolbar.className='novaMediaCenterToolbar';
+   const heading=document.createElement('strong');heading.textContent='NOVA MEDIA CENTER';
+   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='SHOW ALL PANELS';
+   toolbar.append(heading,toggle);unified.before(toolbar);
+   const sections=[];
+   const savedKey='novaMediaCenterPanelVisibilityV1';
+   let saved={};try{saved=JSON.parse(localStorage.getItem(savedKey)||'{}')||{};}catch(_){}
+   const addSection=(key,label,node)=>{
+     if(!node)return;
+     const details=document.createElement('details');details.className='novaMediaCenterSection';
+     details.dataset.section=key;details.open=saved[key]===true;
+     const summary=document.createElement('summary');summary.textContent=label;
+     details.append(summary,node);unified.append(details);sections.push(details);
+     details.addEventListener('toggle',()=>{
+       saved[key]=details.open;
+       try{localStorage.setItem(savedKey,JSON.stringify(saved));}catch(_){}
+       refreshButton();
+     });
+   };
+   const refreshButton=()=>{toggle.textContent=sections.every(x=>x.open)?'HIDE ALL PANELS':'SHOW ALL PANELS';};
+   addSection('library','MEDIA LIBRARY',librarySection);
+   addSection('playlists','PLAYLISTS & EDITOR',playlistSection);
+   toggle.addEventListener('click',()=>{
+     const open=!sections.every(x=>x.open);
+     sections.forEach(section=>{section.open=open;saved[section.dataset.section]=open;});
+     try{localStorage.setItem(savedKey,JSON.stringify(saved));}catch(_){}
+     refreshButton();
+   });
+   refreshButton();
+ }
+ makeFloat('library',left,'MEDIA LIBRARY & PLAYLISTS');
+ const rightPanels=[...right.querySelectorAll('.novaRightPanel')];
+ for(const node of rightPanels){const title=(node.querySelector('.panelHeader')?.textContent||'').toUpperCase();
+   const key=title.includes('BROWSER')?'browser':title.includes('AMOMII')?'amomii':title.includes('RSR')?'rsr':title.includes('PORTABLE')?'portable':null;
+   if(key){const body=node.querySelector('.panelBody');body?.classList.remove('collapsed');makeFloat(key,node,key.toUpperCase());}
+ }
+ // Remove the old empty columns from the orb area while retaining their IDs in the DOM.
+ if(left.parentElement===host)left.remove();
+ const open=(key,group)=>{
+   const shell=panels[key];if(!shell)return;
+   const show=shell.hidden;
+   Object.values(panels).forEach(p=>p.hidden=true);
+   shell.hidden=!show;
+   theme(show?group:'nova');
+   document.querySelectorAll('.novaGroupButton').forEach(b=>b.setAttribute('aria-pressed',String(show&&b.dataset.panel===key)));
+ };
+ const add=(label,group,key,fn)=>{
+   const b=document.createElement('button');b.type='button';b.className='control novaGroupButton';b.textContent=label;b.dataset.group=group;
+   if(key)b.dataset.panel=key;b.setAttribute('aria-pressed','false');
+   b.addEventListener('click',()=>{if(fn){Object.values(panels).forEach(p=>p.hidden=true);theme(group);fn();}else open(key,group);});header.appendChild(b);
+ };
+ header.querySelectorAll('button').forEach(b=>{b.classList.add('novaGroupButton');b.dataset.group='nova';b.addEventListener('click',()=>{Object.values(panels).forEach(p=>p.hidden=true);theme('nova');});});
+ const divider=()=>{const e=document.createElement('span');e.className='novaGroupDivider';e.setAttribute('aria-hidden','true');header.appendChild(e);};
+ add('NOVA BROWSER','nova','browser');divider();
+ add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
+ // One MEDIA button toggles the single combined media window.
+ add('MEDIA','media',null,()=>{
+   const mediaPanel=panels.library;
+   if(!mediaPanel)return;
+   const opening=mediaPanel.hidden;
+   Object.values(panels).forEach(p=>p.hidden=true);
+   mediaPanel.hidden=!opening;
+   theme(opening?'media':'nova');
+   const mediaButton=[...header.querySelectorAll('.novaGroupButton')]
+     .find(b=>b.textContent==='MEDIA');
+   if(mediaButton)mediaButton.setAttribute('aria-pressed',String(opening));
+ });
+ mediaModeButton=document.createElement('button');
+ mediaModeButton.type='button';mediaModeButton.className='control novaGroupButton novaMediaModeButton';
+ mediaModeButton.dataset.group='media';mediaModeButton.textContent='⚡ MEDIA MODE';
+ mediaModeButton.title='Toggle cycling electric colors and animated media effects';
+ mediaModeButton.setAttribute('aria-pressed','false');
+ mediaModeButton.addEventListener('click',toggleMediaMode);
+ header.appendChild(mediaModeButton);
+   // Compact Mode opens the COMPLETE page in a real, independently movable browser window.
+  // Browser chrome/position are controlled by the browser, not by page CSS.
+  const compactModeButton=document.createElement('button');
+  compactModeButton.type='button';
+  compactModeButton.className='control novaGroupButton novaDashboardCompactButton';
+  compactModeButton.dataset.group='media';
+  const isCompactWindow=new URLSearchParams(location.search).get('novaCompact')==='1';
+  compactModeButton.textContent=isCompactWindow?'▣ FULL MODE':'▣ COMPACT MODE';
+  compactModeButton.title=isCompactWindow?'Return to the original NOVA browser tab':'Open all of NOVA in a small movable browser window';
+  compactModeButton.setAttribute('aria-pressed',String(isCompactWindow));
+  compactModeButton.addEventListener('click',()=>{
+    if(isCompactWindow){
+      const parent=window.opener;
+      if(parent && !parent.closed){
+        try{parent.focus();window.close();return;}catch(error){console.warn('Could not return to NOVA tab:',error);}
+      }
+      // Direct-open compact URL or blocked opener: restore the normal URL in this window.
+      const normal=new URL(location.href);normal.searchParams.delete('novaCompact');
+      location.assign(normal.href);
+      return;
+    }
+    const url=new URL(location.href);url.searchParams.set('novaCompact','1');
+    // Must run directly in this user click to avoid popup blockers.
+    const compact=window.open(url.href,'novaCompactWindow','popup=yes,width=860,height=660,resizable=yes,scrollbars=yes');
+    if(compact){compact.focus();}
+    else alert('Chrome blocked the compact window. Allow pop-ups for NOVA, then click COMPACT MODE again.');
+  });
+  header.appendChild(compactModeButton);
+  // Do not hide or transform the source tab: it remains available as FULL MODE.
+  // Browsers do not transfer active audio/YouTube sessions between documents.
+
+}, {once:true});
+</script>
+
+
+<script>
+/* NOVA 1.5 — One clean, collapsible monitor; original command handlers untouched. */
+(function(){
+ function install(){
+  const lane=document.getElementById('novaHudTicker');
+  const card=document.getElementById('novaMediaNowCard');
+  const now=document.getElementById('now');
+  if(card&&now&&!now.closest('.novaWelcomeMarquee')){
+   const marquee=document.createElement('div');marquee.className='novaWelcomeMarquee';
+   now.parentNode.insertBefore(marquee,now);marquee.appendChild(now);
+  }
+  if(!lane||lane.dataset.novaActivityReady)return;
+  lane.dataset.novaActivityReady='1';lane.replaceChildren();
+  // 1.9.21: History is hidden by default and opened from the header.
+  const historyNavButton=document.getElementById('novaHistoryNavButton');
+  const setHistoryVisible=(visible)=>{
+    lane.style.setProperty('display',visible?'':'none',visible?'':'important');
+    if(historyNavButton){historyNavButton.setAttribute('aria-expanded',String(visible));historyNavButton.setAttribute('aria-pressed',String(visible));}
+  };
+  setHistoryVisible(false);
+  if(historyNavButton)historyNavButton.addEventListener('click',()=>{
+    const isOpen=historyNavButton.getAttribute('aria-expanded')==='true';
+    setHistoryVisible(!isOpen);
+  });
+  lane.setAttribute('role','region');lane.setAttribute('aria-label','NOVA live activity');
+  const heading=document.createElement('div');heading.className='novaActivityHeading';
+  const headingToggle=document.createElement('button');headingToggle.type='button';
+  headingToggle.className='novaActivityHeadingToggle';headingToggle.setAttribute('aria-controls','novaActivityEntries');
+  headingToggle.title='Expand or collapse NOVA activity';
+  const headingTitle=document.createElement('span');headingTitle.textContent='⚡ NOVA LIVE ACTIVITY';
+  const arrow=document.createElement('span');arrow.className='novaActivityArrow';
+  headingToggle.append(headingTitle,arrow);
+  const actions=document.createElement('div');actions.className='novaActivityActions';
+  const download=document.createElement('button');download.type='button';download.className='novaActivityIcon';
+  download.textContent='⬇';download.title='Download command history';download.setAttribute('aria-label','Download NOVA command history');
+  const clear=document.createElement('button');clear.type='button';clear.className='novaActivityIcon novaActivityClear';
+  clear.textContent='✕';clear.title='Clear command history';clear.setAttribute('aria-label','Clear NOVA command history');
+  actions.append(download,clear);heading.append(headingToggle,actions);
+  const entries=document.createElement('div');entries.className='novaActivityEntries';entries.id='novaActivityEntries';
+  entries.setAttribute('role','log');entries.setAttribute('aria-live','off');
+  lane.append(heading,entries);
+  download.addEventListener('click',()=>novaDownloadHistory());
+  clear.addEventListener('click',()=>novaClearHistory());
+  const key='novaActivityMonitorPrefsV1';
+  let prefs={};try{prefs=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify(prefs))}catch(e){}};
+  const render=()=>{lane.classList.toggle('novaActivityCollapsed',!!prefs.hidden);headingToggle.setAttribute('aria-expanded',String(!prefs.hidden));arrow.textContent=prefs.hidden?'▸':'▾'};
+  headingToggle.addEventListener('click',()=>{prefs.hidden=!prefs.hidden;save();render()});
+  const setWidth=px=>{const max=Math.max(200,lane.parentElement.clientWidth-28);const value=Math.min(max,Math.max(200,Math.round(px)));lane.style.setProperty('--nova-log-width',value+'px');prefs.width=value};
+  if(Number.isFinite(Number(prefs.width))&&Number(prefs.width)>0)setWidth(Number(prefs.width));
+  const grip=document.createElement('div');grip.id='novaActivityResizeGrip';grip.title='Drag to adjust monitor width';
+  grip.setAttribute('role','separator');grip.setAttribute('aria-label','Resize activity monitor');grip.setAttribute('aria-orientation','vertical');grip.tabIndex=0;lane.appendChild(grip);
+  let startX=0,startWidth=0,dragging=false;
+  grip.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragging=true;startX=e.clientX;startWidth=lane.getBoundingClientRect().width;grip.setPointerCapture(e.pointerId);e.preventDefault()});
+  grip.addEventListener('pointermove',e=>{if(dragging)setWidth(startWidth+e.clientX-startX)});
+  const finish=()=>{if(dragging){dragging=false;save()}};
+  grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish);
+  grip.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();setWidth(lane.getBoundingClientRect().width+(e.key==='ArrowRight'?24:-24));save()});
+  const formatTime=t=>new Date(t||Date.now()).toLocaleTimeString();
+  const append=(message,type='system',time=Date.now())=>{
+   const clean=String(message??'').replace(/\s+/g,' ').trim();if(!clean)return;
+   const nearBottom=entries.scrollHeight-entries.scrollTop-entries.clientHeight<65;
+   const last=entries.lastElementChild;
+   if(last&&last.dataset.message===clean&&Math.abs(Number(last.dataset.time)-Number(time))<250)return;
+   const row=document.createElement('div');row.className='novaActivityEntry';row.dataset.type=String(type).toLowerCase();row.dataset.message=clean;row.dataset.time=String(time);
+   row.textContent='['+formatTime(time)+'] '+clean;entries.appendChild(row);
+   while(entries.children.length>250)entries.firstElementChild.remove();
+   if(nearBottom)entries.scrollTop=entries.scrollHeight;
+  };
+  if(typeof novaFullHistory!=='undefined'&&Array.isArray(novaFullHistory))novaFullHistory.slice(-70).forEach(x=>append(x.message,x.type,x.time));
+  if(typeof novaCaptureEvent==='function'){
+   const original=novaCaptureEvent;novaCaptureEvent=function(message,type='system'){const result=original.apply(this,arguments);append(message,type);return result};
+  }
+  if(typeof addHistory==='function'){
+   const original=addHistory;addHistory=function(command){const result=original.apply(this,arguments);append('COMMAND: '+String(command),'command');return result};
+  }
+  // Keep the compatibility function but stop legacy flying messages entirely.
+  novaLaunchSystemStream=function(){};
+  if(!entries.children.length)append('NOVA ACTIVITY MONITOR READY','system');
+  entries.scrollTop=entries.scrollHeight;render();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+</script>
+
+<!-- RSR 1.9.23: Load the dedicated HTML fragment, then its controller. -->
+<script>
+(function () {
+  'use strict';
+  let loading = null;
+  function loadRSR() {
+    if (window.novaRSRLab && document.getElementById('rsrLab')) return Promise.resolve(window.novaRSRLab);
+    if (loading) return loading;
+    loading = fetch('hardware/rsr-trainer/rsr-trainer.html', {cache:'no-store'})
+      .then(function(response) {
+        if (!response.ok) throw new Error('RSR HTML HTTP ' + response.status);
+        return response.text();
+      })
+      .then(function(html) {
+        const template = document.createElement('template');
+        template.innerHTML = html;
+        const lab = template.content.querySelector('#rsrLab');
+        if (!lab) throw new Error('RSR HTML missing #rsrLab');
+        document.body.appendChild(lab);
+        return new Promise(function(resolve,reject) {
+          const script = document.createElement('script');
+          script.src = 'hardware/rsr-trainer/rsr-trainer.js?v=1.9.23';
+          script.onload = resolve;
+          script.onerror = function() { reject(new Error('RSR JavaScript failed to load')); };
+          document.body.appendChild(script);
+        });
+      })
+      .then(function() {
+        if (!window.novaRSRLab) throw new Error('RSR controller not initialized');
+        return window.novaRSRLab;
+      })
+      .catch(function(error) { loading = null; throw error; });
+    return loading;
+  }
+  window.novaOpenRSR = function() {
+    return loadRSR().then(function(controller) {
+      controller.open();
+    }).catch(function(error) {
+      console.error('NOVA RSR:',error);
+      alert('Unable to open RSR Trainer. Check the browser console and run NOVA through a local web server. ' + error.message);
+    });
+  };
+  window.novaCloseRSR = function() {
+    if (window.novaRSRLab) window.novaRSRLab.close();
+  };
+})();
+</script>
+<!-- RSR PIN MAP v1: isolated viewer; preserves original controls. -->
+<script src="hardware/rsr-trainer/rsr-pinmap-view.js?v=5.0.0"></script>
+<script>
+/* NOVA MEDIA COUNT: counts library entries without altering playback handlers. */
+(function () {
+  function setupMediaCounts() {
+    const list = document.getElementById('library');
+    const search = document.getElementById('search');
+    const filter = document.getElementById('filter');
+    if (!list || !search || !filter || document.getElementById('novaMediaCountBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'novaMediaCountBar';
+    bar.className = 'novaMediaCountBar';
+    bar.setAttribute('aria-live', 'polite');
+    list.before(bar);
+    const update = () => {
+      let total = 0, music = 0, videos = 0, youtube = 0;
+      try { total += musicLibrary.length; music += musicLibrary.length; } catch (_) {}
+      try { total += videoLibrary.length; videos += videoLibrary.length; } catch (_) {}
+      try { total += novaYtSaved.length; youtube += novaYtSaved.length; } catch (_) {}
+      const shown = list.querySelectorAll('.entry').length;
+      bar.textContent = `SHOWING ${shown} / ${total} MEDIA  •  ${music} SONGS  •  ${videos} VIDEOS  •  ${youtube} YOUTUBE`;
+    };
+    const observer = new MutationObserver(update);
+    observer.observe(list, {childList:true});
+    search.addEventListener('input', () => queueMicrotask(update));
+    filter.addEventListener('change', () => queueMicrotask(update));
+    update();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupMediaCounts);
+  else setupMediaCounts();
+})();
+
+</script>
+<script src="modules/nova-library-management.js?v=8"></script>
+
+<script id="novaReversibleVideoOrbNavigation">
+/* Reversible presentation switch: do not remove, reload or pause video. */
+(function(){
+  'use strict';
+  function init(){
+    const stage=document.getElementById('novaHybridVideoStage');
+    const orb=document.getElementById('novaCoreContainer');
+    const back=document.getElementById('novaHybridBackOrb');
+    const consolePanel=document.querySelector('.novaUnifiedConsole');
+    if(!stage||!orb||!back||!consolePanel)return;
+    if(document.getElementById('novaReturnToVideoButton'))return;
+    const returnVideo=document.createElement('button');
+    returnVideo.type='button';
+    returnVideo.id='novaReturnToVideoButton';
+    returnVideo.textContent='RETURN TO VIDEO';
+    returnVideo.hidden=true;
+    consolePanel.appendChild(returnVideo);
+    let parked=false;
+    function hasVideo(){
+      return !!stage.querySelector('video, iframe');
+    }
+    function sync(){
+      if(parked&&!hasVideo()){
+        parked=false;
+        document.body.classList.remove('novaHybridVideoParked');
+      }
+      returnVideo.hidden=!(parked&&hasVideo());
+      if(parked)back.hidden=true;
+    }
+    // Capture the original button click before other playback handlers.
+    back.addEventListener('click',function(event){
+      if(stage.hidden||!hasVideo())return; // retain original behavior when no active stage
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      parked=true;
+      document.body.classList.add('novaHybridVideoParked');
+      document.body.classList.remove('novaHybridVideoActive');
+      stage.hidden=true;
+      back.hidden=true;
+      sync();
+    },true);
+    returnVideo.addEventListener('click',function(){
+      if(!hasVideo()){
+        parked=false;
+        document.body.classList.remove('novaHybridVideoParked');
+        sync();
+        return;
+      }
+      parked=false;
+      document.body.classList.remove('novaHybridVideoParked');
+      document.body.classList.add('novaHybridVideoActive');
+      stage.hidden=false;
+      back.hidden=false;
+      sync();
+    });
+    // Keep the return control in sync when the media player changes tracks.
+    const observer=new MutationObserver(sync);
+    observer.observe(stage,{childList:true,subtree:false});
+    sync();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+<link rel="stylesheet" href="hardware/nova-rsr-schematics.css?v=1">
+<link rel="stylesheet" href="hardware/nova-floating-twins.css?v=7">
+<link rel="stylesheet" href="hardware/amomii-one/amomii-schematics.css?v=1">
+<script src="hardware/nova-floating-twins.js?v=10-media-input-repair"></script>
+<script src="hardware/nova-rsr-schematics.js?v=2"></script>
+<script src="hardware/amomii-one/amomii-schematics.js?v=1"></script>
+</body>
+</html>
+
+
+
+
+
+
+
