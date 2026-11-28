@@ -4,6 +4,8 @@ import re
 import time
 import hmac
 import threading
+import json
+import urllib.request
 from collections import deque
 from functools import wraps
 
@@ -34,6 +36,7 @@ CORS(
         r"/auth/*": {"origins": [ORIGIN]},
         r"/command": {"origins": [ORIGIN]},
         r"/response": {"origins": [ORIGIN]},
+        r"/deployment/status": {"origins": [ORIGIN]},
         r"/status": {"origins": [ORIGIN]},
         r"/storage/.*": {"origins": [ORIGIN]},
         r"/maintenance": {"origins": [ORIGIN]},
@@ -403,6 +406,34 @@ def status():
             "system_health": relay_health.get("system_health") if relay_online else None,
             "vehicle_interface": True,
         })
+
+
+@app.get("/deployment/status")
+@require(google_owner)
+def deployment_status():
+    def fetch(url, token=None):
+        headers = {"User-Agent": "NOVA-Deployment-Status", "Accept": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=6) as response:
+            return json.loads(response.read(262144))
+    github = {"status": "Unavailable"}
+    try:
+        data = fetch("https://api.github.com/repos/DangeRussXXX/NOVA/commits/main")
+        github = {"status": "Online", "commit": data["sha"], "updated": data["commit"]["committer"]["date"]}
+    except Exception:
+        pass
+    render = {"status": "Online", "commit": os.getenv("RENDER_GIT_COMMIT", ""), "deployment": "API not configured"}
+    token = os.getenv("NOVA_RENDER_API_KEY", "")
+    service = os.getenv("RENDER_SERVICE_ID", "") or os.getenv("NOVA_RENDER_SERVICE_ID", "")
+    if token and re.fullmatch(r"srv-[a-zA-Z0-9]+", service):
+        try:
+            data = fetch("https://api.render.com/v1/services/" + service + "/deploys?limit=1", token)
+            deploy = data[0]["deploy"]
+            render.update(deployment=deploy.get("status", "Unknown"), updated=deploy.get("updatedAt", ""), latest_commit=(deploy.get("commit") or {}).get("id", ""))
+        except Exception:
+            render["deployment"] = "API unavailable"
+    return jsonify({"github": github, "render": render, "sampled_at": time.time()})
 
 
 @app.get("/health")
