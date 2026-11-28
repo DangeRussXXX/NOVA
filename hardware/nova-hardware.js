@@ -2577,8 +2577,7 @@ function processSerialLine(line){
     const text = part.trim();
     if (!text) continue;
     novaRecordHardwareReply(text);
-    showNovaResponse(text);
-    log(text);
+    log(text, "hardware");
     parseSystemTestLine(text);
     parseBoardStatus(text);
     parseLedState(text);
