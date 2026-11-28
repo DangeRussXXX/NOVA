@@ -4607,12 +4607,13 @@ window.addEventListener('load',function(){
  add('NOVA BROWSER','nova','browser');divider();
  const updates=document.createElement('div');
  updates.className='novaRightPanel';
- updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaRepoRows"></div><small>Fetch only — no files are installed. Remote results are from the last requested check.</small></div>';
+ updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaHealth" style="padding:8px 0;border-bottom:1px solid currentColor"></div><div id="novaRepoRows"></div><small>Fetch only — no files are installed. Remote results are from the last requested check.</small></div>';
  makeFloat('updates',updates,'NOVA UPDATE MANAGER');
  add('UPDATE MANAGER','nova','updates');
  const refreshRepos=async()=>{
    const message=updates.querySelector('#novaRepoMessage'), rows=updates.querySelector('#novaRepoRows'), button=updates.querySelector('#novaRepoRefresh');
    rows.replaceChildren();
+   const healthBox=updates.querySelector('#novaHealth');healthBox.replaceChildren();
    if(!window.NovaSecurity?.isOwner()){message.textContent='Owner sign-in required.';return;}
    button.disabled=true;message.textContent='Reading NOVA Lab status…';
    try{
@@ -4620,6 +4621,23 @@ window.addEventListener('load',function(){
      if(!response.ok)throw new Error('HTTP '+response.status);
      const data=await response.json(), snapshot=data.repository_status;
      if(!NovaSecurity.isOwner())throw new Error('Owner sign-in required');
+     const health=data.system_health;
+     const heading=document.createElement('strong');heading.textContent='NOVA LAB SYSTEM HEALTH';healthBox.append(heading);
+     const metric=(label,value,color)=>{const line=document.createElement('div');line.textContent=label+': '+value;if(color)line.style.color=color;healthBox.append(line);};
+     metric('Relay',data.relay?.online?'Online':'Offline',data.relay?.online?'#65dc88':'#ff8888');
+     const healthAge=health?Math.max(0,Math.round(data.server_time-health.sampled_at)):null;
+     if(!health||health.error||healthAge>150){metric('Telemetry',healthAge>150?'Stale':'Unavailable','#f4d35e');}
+     else{
+       const fmt=(v,unit)=>Number.isFinite(v)?v+' '+unit:'Unavailable';
+       const color=v=>v>=90?'#ff8888':v>=75?'#f4d35e':'#65dc88';
+       const ram=health.ram_total_mb>0?Math.round(100*(1-health.ram_available_mb/health.ram_total_mb)):NaN;
+       metric('CPU',fmt(health.cpu_percent,'%'),color(health.cpu_percent));
+       metric('RAM',fmt(ram,'%')+' used · '+fmt(health.ram_available_mb,'MB')+' free / '+fmt(health.ram_total_mb,'MB'),color(ram));
+       metric('System disk',fmt(health.disk_free_gb,'GiB')+' free / '+fmt(health.disk_total_gb,'GiB'));
+       metric('Disk activity',fmt(health.disk_active_percent,'%'),color(health.disk_active_percent));
+       metric('Uptime',Number.isFinite(health.uptime_seconds)?Math.floor(health.uptime_seconds/3600)+'h '+Math.floor(health.uptime_seconds%3600/60)+'m':'Unavailable');
+       metric('Python processes',fmt(health.python_count,''));metric('Sample age',healthAge+'s');
+     }
      if(!snapshot){message.textContent='No recent repository telemetry. Check cloud and relay deployment.';return;}
      const age=Math.max(0,Math.round(Date.now()/1000-snapshot.sampled_at));
      message.textContent='Local snapshot: '+age+' seconds old'+(age>300?' — STALE':'');
@@ -4652,7 +4670,7 @@ window.addEventListener('load',function(){
  setInterval(()=>{if(!panels.updates.hidden && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
  updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
  header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
- setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
+ setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
 
  add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
  // One MEDIA button toggles the single combined media window.

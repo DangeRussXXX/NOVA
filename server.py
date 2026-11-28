@@ -292,7 +292,20 @@ def relay_heartbeat():
         stamp = snapshot.get("sampled_at")
         if isinstance(stamp, (int, float)) and 0 < stamp <= time.time() + 300:
             clean_snapshot = {"sampled_at": stamp, "repositories": rows}
+    health = payload.get("system_health")
+    clean_health = None
+    if isinstance(health, dict):
+        stamp = health.get("sampled_at")
+        if type(stamp) in (int, float) and 0 < stamp <= time.time() + 300:
+            clean_health = {"sampled_at": stamp}
+            for key in ("cpu_percent", "ram_total_mb", "ram_available_mb", "disk_total_gb", "disk_free_gb", "disk_active_percent", "uptime_seconds", "python_count"):
+                value = health.get(key)
+                if type(value) in (int, float) and 0 <= value <= 1e12:
+                    clean_health[key] = value
+            if health.get("error"):
+                clean_health["error"] = "System health sample unavailable"
     with queue_lock:
+        relay_health["system_health"] = clean_health
         if clean_snapshot and repo_check["id"] and snapshot.get("check_id") == repo_check["id"]:
             repo_check["result"] = clean_snapshot
         relay_health["repository_status"] = clean_snapshot
@@ -327,6 +340,7 @@ def status():
             },
             "repository_status": relay_health.get("repository_status") if last_seen and now - last_seen < 45 else None,
             "repo_check": dict(repo_check),
+            "system_health": relay_health.get("system_health") if relay_online else None,
             "vehicle_interface": True,
         })
 

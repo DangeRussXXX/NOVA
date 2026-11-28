@@ -3,6 +3,7 @@
 import os
 import threading
 from nova_repo_status import collect_repositories
+from nova_system_health import collect_system_health
 import re
 import time
 from collections import deque
@@ -104,6 +105,12 @@ def clean_serial_line(raw):
 
 
 def main():
+    health_snapshot = {}
+    def sample_health():
+        while True:
+            health_snapshot["data"] = collect_system_health()
+            time.sleep(60)
+    threading.Thread(target=sample_health, daemon=True).start()
     repo_snapshot = {}
     check_event = threading.Event()
     def sample_repositories():
@@ -239,7 +246,7 @@ def main():
                     try:
                         heartbeat = session.post(
                             HEARTBEAT_URL,
-                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data")},
+                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data")},
                             timeout=5,
                         )
                         heartbeat.raise_for_status()
