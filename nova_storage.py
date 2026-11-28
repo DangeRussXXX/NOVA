@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from itertools import islice
-ROOT = Path(r'C:\NOVA-LAB\Storage')
+ROOT = Path(r'C:\Users\risro\Documents')
 FOLDERS = {'Music','Videos','Pictures','Documents','Downloads','Projects'}
 def browse(parts):
     if not isinstance(parts,list) or not parts or parts[0] not in FOLDERS or len(parts)>20: raise ValueError('Invalid folder')
