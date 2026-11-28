@@ -3833,6 +3833,9 @@ function openNovaSystemScreen(openUpdates=false){
   const healthStyle=doc.createElement('style');
   healthStyle.textContent=`.novaHealthIntro,.novaHealthFooter{font-size:12px;color:#91a9b8;margin:10px 0 14px}.novaHealthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.novaHealthItem{background:#101923;border:1px solid #2b3c4c;border-radius:8px;padding:13px;color:#8da7b8;font-size:11px;letter-spacing:1px}.novaHealthItem strong{display:block;margin:8px 0;color:#ffd84d;font-size:16px}.novaHealthItem small{display:block;color:#788899;letter-spacing:0}.novaHealthItem[data-state="online"] strong,.novaHealthItem[data-state="activity"] strong{color:#39ff88}.novaHealthItem[data-state="offline"] strong{color:#ff5570}.novaHealthItem[data-state="unknown"] strong{color:#ffd84d}@media(max-width:650px){.novaHealthGrid{grid-template-columns:1fr}}`;
   doc.head.appendChild(healthStyle);
+  const updateStyle=doc.createElement('style');
+  updateStyle.textContent=`#novaUpdateMount .control{font:inherit;font-size:12px;background:#08212b;color:#24d9ff;border:1px solid #087e95;border-radius:8px;padding:10px 12px;margin:3px;cursor:pointer}#novaUpdateMount .control:hover:not(:disabled){background:#103746}#novaUpdateMount .control:disabled{opacity:.45;cursor:not-allowed}#novaDeployStatus .deploymentCard{border:1px solid #293e4b;border-radius:8px;padding:10px;margin:8px 0;overflow-wrap:anywhere}#novaDeployStatus .deploymentCard strong{display:block;color:#24d9ff;margin-bottom:5px}`;
+  doc.head.appendChild(updateStyle);
   window.novaMountUpdates?.(doc.getElementById('novaUpdateMount'));
   const sections=Array.from(doc.querySelectorAll('.novaSystemSection'));
   const preferenceKey='novaSystemPanelVisibilityV1';
@@ -4705,28 +4708,26 @@ window.addEventListener('load',function(){
  setInterval(()=>{if(updates.isConnected && updates.ownerDocument.defaultView && !updates.ownerDocument.defaultView.closed && updates.closest('details')?.open && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
  const checkAll=async()=>{
    const box=updates.querySelector('#novaDeployStatus'), button=updates.querySelector('#novaCheckAll');
-   if(button.disabled||!window.NovaSecurity?.isOwner())return;
-   button.disabled=true;box.textContent='Checking GitHub, Render and NOVA Lab…';
+   if(button.disabled)return;
+   if(!window.NovaSecurity?.isOwner()){box.textContent='Owner sign-in required.';return;}
+   button.disabled=true;
+   const doc=updates.ownerDocument;
+   box.replaceChildren();
+   const section=(title)=>{const card=doc.createElement('div');card.className='deploymentCard';const h=doc.createElement('strong');h.textContent=title;const body=doc.createElement('div');body.textContent='Checking…';card.append(h,body);box.append(card);return body;};
+   const githubBox=section('GITHUB'),renderBox=section('RENDER'),labBox=section('NOVA LAB');
+   const show=(target,lines)=>{if(!NovaSecurity.isOwner())return;target.replaceChildren();for(const text of lines){const row=doc.createElement('div');row.textContent=text;target.append(row);}};
+   const get=async(path)=>{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),20000);try{const r=await NovaSecurity.request(path,{method:'GET',signal:controller.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(timer);}};
+   let github={},render={},lab=null;
+   const compare=commit=>!github.commit||!commit?'Version comparison unavailable':github.commit.startsWith(commit)?'Matches GitHub':'Different from GitHub';
    const start=performance.now();
    try{
-     const local=await NovaSecurity.request('/status',{method:'GET'});
-     if(!local.ok)throw new Error('HTTP '+local.status);
-     const latency=Math.round(performance.now()-start), status=await local.json();
-     const response=await NovaSecurity.request('/deployment/status',{method:'GET'});
-     if(!response.ok)throw new Error('HTTP '+response.status);
-     const data=await response.json();
-     if(!NovaSecurity.isOwner())return;
-     const lab=status.repository_status?.repositories?.find(r=>r.name==='NOVA');
-     const github=data.github||{}, render=data.render||{};
-     const compare=commit=>!github.commit||!commit?'Unknown':github.commit.startsWith(commit)?'Matches GitHub':'Different from GitHub';
-     box.replaceChildren();
-     const section=(title,lines)=>{const card=document.createElement('div');card.style.cssText='padding:8px;border:1px solid #293e4b;margin:6px 0';const h=document.createElement('strong');h.textContent=title;card.append(h);for(const text of lines){const row=document.createElement('div');row.textContent=text;card.append(row);}box.append(card);};
-     section('GITHUB',[github.status||'Unknown','Commit: '+(github.commit||'Unknown'),'Updated: '+(github.updated||'Unknown')]);
-     section('RENDER',[render.status+' · API round trip '+latency+' ms','Running commit: '+(render.commit||'Unknown'),compare(render.commit),'Latest deployment: '+(render.deployment||'Unknown'),'Deployment commit: '+(render.latest_commit||'Unknown'),'Updated: '+(render.updated||'Unknown')]);
-     section('NOVA LAB',[status.relay?.online?'Relay online':'Relay offline','Installed commit: '+(lab?.commit||'Unknown'),compare(lab?.commit),'Local state: '+(lab?.state||'Unknown')]);
-     await refreshRepos();
-   }catch(error){box.textContent='System check unavailable: '+error.message;}
-   finally{button.disabled=false;}
+     await Promise.all([
+       get('/status').then(status=>{lab=status.repository_status?.repositories?.find(r=>r.name==='NOVA');show(labBox,[status.relay?.online?'Relay online':'Relay offline','Installed commit: '+(lab?.commit||'Unknown'),'Local state: '+(lab?.state||'Unknown'),'Status round trip: '+Math.round(performance.now()-start)+' ms']);}).catch(e=>show(labBox,['Unavailable: '+e.message])),
+       get('/deployment/status').then(data=>{github=data.github||{};render=data.render||{};show(githubBox,[github.status||'Unknown','Commit: '+(github.commit||'Unknown'),'Updated: '+(github.updated||'Unknown')]);show(renderBox,[render.status||'Unknown','Running commit: '+(render.commit||'Unknown'),compare(render.commit),'Latest deployment: '+(render.deployment||'Unknown'),'Deployment commit: '+(render.latest_commit||'Unknown'),'Updated: '+(render.updated||'Unknown')]);}).catch(e=>{show(githubBox,['Unavailable: '+e.message]);show(renderBox,['Deployment endpoint unavailable: '+e.message,'Verify Render has deployed Update 002 or later.']);})
+     ]);
+     if(lab&&NovaSecurity.isOwner()){const row=doc.createElement('div');row.textContent=compare(lab.commit);labBox.append(row);}
+     if(NovaSecurity.isOwner())await refreshRepos();
+   }finally{button.disabled=false;}
  };
  updates.querySelector('#novaCheckAll').addEventListener('click',checkAll);
  updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
@@ -4745,7 +4746,7 @@ window.addEventListener('load',function(){
    }
  };
 
- setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaDeployStatus').replaceChildren();updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
+ setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaDeployStatus').textContent='Owner sign-in required.';updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
 
  add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
  // One MEDIA button toggles the single combined media window.
