@@ -423,7 +423,7 @@ body.novaElectricMediaMode .novaWelcomeMarquee #now{animation:novaWildRainbow 1.
 <div class="voiceStatus novaConsoleVoiceStatus"><span class="dot red" id="voiceDot"></span><span id="voiceText">VOICE OFF</span></div>
 
 <div class="commandRow mergedCommandRow novaConsoleCommandRow">
-    <button class="control good full" id="voiceButton" type="button" data-voice-repair="20261128-2">TALK TO NOVA</button>
+    <button class="control good full" id="voiceButton" type="button" onclick="toggleVoice()">TALK TO NOVA</button>
 <input autocomplete="off" id="commandInput" placeholder="Enter commands for NOVA." type="text"/>
 <button class="control primary" onclick="sendManualCommand()">SEND TO NOVA</button>
 </div>
@@ -809,6 +809,7 @@ let voiceEnabled = false;
 
 let isSpeaking = false;
 let speechQueue = [];
+let novaSpeechGeneration = 0;
 
 let resumeRecognitionTimer = null;
 let recognitionCooldownTimer = null;
@@ -915,9 +916,6 @@ let novaSystemStreamRow=0;
 const novaReadableStreamQueue=[];
 let novaReadableStreamBusy=false;
 let novaReadableStreamLast='';
-function showNovaResponse(message){
-  novaQueueResponse(message);
-}
 function novaQueueResponse(message){
   const clean=String(message||'').replace(/\s+/g,' ').trim();
   if(!clean || clean===novaReadableStreamLast)return;
@@ -1341,32 +1339,8 @@ function initializeVoice(){
 
     recognitionRunning = false;
 
-    if(
-      event.error === "not-allowed" ||
-      event.error === "service-not-allowed"
-    ){
-
-      log(
-        "Microphone permission was denied.",
-        "error"
-      );
-
-      voiceEnabled = false;
-      updateVoiceUI();
-
-      return;
-    }
-
-    if(
-      event.error !== "no-speech" &&
-      event.error !== "aborted"
-    ){
-
-      log(
-        `Voice recognition error: ${event.error}`,
-        "warning"
-      );
-
+    if(event.error !== 'no-speech' && event.error !== 'aborted'){
+      novaVoiceFailure(event.error);
     }
 
   };
@@ -1433,35 +1407,48 @@ function toggleVoice(){
 
 
 function startVoice(){
-  try {
-    if(!recognition) initializeVoice();
-    if(!recognition) throw new Error("Speech recognition unavailable");
-    voiceEnabled = true;
-    awaitingUserName = false;
-    clearTimeout(recognitionCooldownTimer);
-    clearTimeout(resumeRecognitionTimer);
-    restartingRecognition = false;
-    try { updateVoiceUI(); } catch(error) { console.warn(error); }
-    startRecognition();
-    try { log("NOVA is listening", "voice"); } catch(error) { console.warn(error); }
-  } catch(error) {
-    voiceEnabled = false;
-    try { updateVoiceUI(); } catch(_) {}
-    const button = document.getElementById("voiceButton");
-    if(button) { button.textContent = "VOICE ERROR — RETRY"; button.title = String(error.message || error); }
-    console.error("NOVA microphone startup:", error);
+  // A deliberate user click starts a fresh recognition session.
+  clearTimeout(recognitionCooldownTimer);
+  clearTimeout(resumeRecognitionTimer);
+  if(recognition){
+    recognition.onstart=recognition.onend=recognition.onerror=recognition.onresult=null;
+    try{recognition.abort();}catch(error){}
   }
-}
-
-const novaVoiceControlButton = document.getElementById("voiceButton");
-if(novaVoiceControlButton) novaVoiceControlButton.addEventListener("click", () => {
-  if(!speechSupported) {
-    novaVoiceControlButton.textContent = "VOICE UNAVAILABLE";
-    novaVoiceControlButton.title = "Web Speech API unavailable in this browser";
+  recognition=null;
+  recognitionRunning=false;
+  restartingRecognition=false;
+  novaSpeechGeneration++;
+  speechQueue.length=0;
+  isSpeaking=false;
+  try{window.speechSynthesis.cancel();}catch(error){}
+  voiceEnabled=true;
+  awaitingUserName=false;
+  try{
+    initializeVoice();
+    if(!recognition)throw new Error('Speech recognition unavailable');
+    updateVoiceUI();
+    recognition.start();
+  }catch(error){
+    novaVoiceFailure(error.message || String(error));
     return;
   }
-  toggleVoice();
-});
+  try{log('NOVA is listening','voice');}catch(error){console.warn(error);}
+}
+
+function novaVoiceFailure(reason){
+  voiceEnabled=false;
+  recognitionRunning=false;
+  restartingRecognition=false;
+  clearTimeout(resumeRecognitionTimer);
+  clearTimeout(recognitionCooldownTimer);
+  updateVoiceUI();
+  const button=document.getElementById('voiceButton');
+  if(button){button.textContent='VOICE ERROR — RETRY';button.title=reason;}
+  const status=document.getElementById('voiceText');
+  if(status)status.textContent='VOICE ERROR: '+reason;
+  console.error('NOVA voice:',reason);
+}
+
 
 function stopVoice(){
 
@@ -1594,11 +1581,7 @@ function startRecognition(){
         .includes("already started")
     ){
 
-      voiceEnabled = false;
-      try { updateVoiceUI(); } catch(_) {}
-      const button = document.getElementById("voiceButton");
-      if(button) { button.textContent = "VOICE ERROR — RETRY"; button.title = String(error.message || error); }
-      console.error("Recognition start error:", error);
+      novaVoiceFailure(error.message || String(error));
 
     }
 
@@ -1810,8 +1793,8 @@ function speakNext(){
   const text =
     speechQueue.shift();
 
-  try { showNovaResponse(text); } catch(error){ console.warn(error); }
-  try { log(`NOVA: ${text}`, "voice"); } catch(error){ console.warn(error); }
+  try{showNovaResponse(text);}catch(error){console.warn(error);}
+  try{log(`NOVA: ${text}`, "voice");}catch(error){console.warn(error);}
 
   isSpeaking = true;
 
@@ -1823,6 +1806,7 @@ function speakNext(){
   new SpeechSynthesisUtterance(text);
 
 let novaLiveSpeech=null;
+const generation=novaSpeechGeneration;
 
 utterance.rate = 0.86;
 utterance.pitch = 1.08;
@@ -1856,11 +1840,13 @@ if(preferred){
 }
 
   utterance.onstart = () => {
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",true);
     novaLiveSpeech=novaBeginLiveSpeech(text,utterance.rate);
   };
 
   utterance.onboundary = event => {
+    if(generation!==novaSpeechGeneration)return;
     if(
       novaLiveSpeech &&
       Number.isFinite(event.charIndex)
@@ -1870,6 +1856,7 @@ if(preferred){
   };
 
   utterance.onend = () => {
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",false);
 
     if(novaLiveSpeech)novaLiveSpeech.finish();
@@ -1888,6 +1875,7 @@ if(preferred){
   };
 
   utterance.onerror = () => {
+    if(generation!==novaSpeechGeneration)return;
     novaSetSystemVisualState("speaking",false);
     novaEndLiveSpeech();
 
@@ -1929,7 +1917,7 @@ function handleVoiceInput(rawText){
 
   (()=>{const el=document.getElementById("voiceLastShort");if(el)el.textContent=text.slice(0, 45);})();
 
-  try { log(`Voice: "${text}"`, "voice"); } catch(error) { console.warn(error); }
+  try{log(`Voice: "${text}"`, "voice");}catch(error){console.warn(error);}
 
   const normalized = normalizeVoice(text);
 
