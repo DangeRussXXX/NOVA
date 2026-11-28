@@ -35,6 +35,7 @@ CORS(
         r"/command": {"origins": [ORIGIN]},
         r"/response": {"origins": [ORIGIN]},
         r"/status": {"origins": [ORIGIN]},
+        r"/storage/.*": {"origins": [ORIGIN]},
         r"/maintenance": {"origins": [ORIGIN]},
         r"/repositories/check": {"origins": [ORIGIN]},
     },
@@ -301,6 +302,26 @@ def maintenance_request():
         maintenance = dict(id=uuid.uuid4().hex, action=action, name=name if action != "restart" else "", target=target if action == "install" else "", expires=now+60, state="pending")
         return jsonify(id=maintenance["id"])
 
+storage_job = None
+@app.post('/storage/browse')
+@require(google_owner)
+def storage_browse():
+    global storage_job
+    data=request.get_json(silent=True) or {}
+    parts=data.get('parts') if isinstance(data,dict) else None
+    if not isinstance(parts,list) or not 1<=len(parts)<=20 or any(not isinstance(x,str) or len(x)>255 for x in parts): return jsonify(error='Invalid folder'),400
+    with queue_lock:
+        now=time.time()
+        if storage_job and storage_job['result'] is None and now<storage_job['expires']: return jsonify(error='Storage busy'),409
+        storage_job=dict(id=uuid.uuid4().hex,parts=parts,expires=now+60,result=None)
+        return jsonify(id=storage_job['id'])
+@app.get('/storage/result/<job_id>')
+@require(google_owner)
+def storage_result(job_id):
+    with queue_lock:
+        if not storage_job or storage_job['id']!=job_id or time.time()>storage_job['expires']: return jsonify(error='Request expired'),404
+        return jsonify(result=storage_job['result'])
+
 @app.post("/relay/heartbeat")
 @require(relay_auth)
 def relay_heartbeat():
@@ -330,6 +351,11 @@ def relay_heartbeat():
             if health.get("error"):
                 clean_health["error"] = "System health sample unavailable"
     with queue_lock:
+        report=payload.get('storage_report')
+        if storage_job and time.time()<storage_job['expires'] and isinstance(report,dict) and report.get('id')==storage_job['id'] and storage_job['result'] is None:
+            result=report.get('result')
+            if isinstance(result,dict): storage_job['result']=result
+        storage_task=dict(storage_job) if storage_job and storage_job['result'] is None and time.time()<storage_job['expires'] else None
         relay_health["maintenance_ready"] = payload.get("maintenance_ready") is True
         report = payload.get("maintenance_report")
         if maintenance and isinstance(report,dict) and report.get("id") == maintenance["id"] and report.get("state") in ("running","done","failed") and maintenance["state"] in ("pending","running"):
@@ -346,7 +372,7 @@ def relay_heartbeat():
         relay_health["port"] = "COM9" if payload.get("port") == "COM9" else None
         relay_health["last_error"] = str(payload.get("error", ""))[:160]
         job = repo_check["id"] if repo_check["result"] is None and time.time() - repo_check["requested_at"] < 300 else ""
-    return jsonify({"ok": True, "repo_check_id": job, "maintenance_job": task})
+    return jsonify({"ok": True, "repo_check_id": job, "maintenance_job": task, "storage_job": storage_task})
 
 
 @app.get("/status")

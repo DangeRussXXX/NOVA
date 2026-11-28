@@ -110,6 +110,14 @@ def clean_serial_line(raw):
 
 
 def main():
+    from nova_storage import browse
+    storage_report = {}
+    storage_seen = None
+    def run_storage(task):
+        try: result={'rows':browse(task['parts'])}
+        except Exception: result={'error':'Folder unavailable or access denied'}
+        storage_report.update(id=task['id'],result=result)
+
     maintenance_report = {}
     maintenance_seen = set()
     def run_maintenance(task):
@@ -259,10 +267,14 @@ def main():
                     try:
                         heartbeat = session.post(
                             HEARTBEAT_URL,
-                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data"), "maintenance_ready": execute is not None, "maintenance_report": dict(maintenance_report)},
+                            json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data"), "maintenance_ready": execute is not None, "maintenance_report": dict(maintenance_report), "storage_report": dict(storage_report)},
                             timeout=5,
                         )
                         heartbeat.raise_for_status()
+                        storage_task=heartbeat.json().get('storage_job')
+                        if isinstance(storage_task,dict) and storage_task.get('id')!=storage_seen:
+                            storage_seen=storage_task['id']
+                            threading.Thread(target=run_storage,args=(storage_task,),daemon=True).start()
                         task = heartbeat.json().get("maintenance_job")
                         if execute is not None and isinstance(task, dict) and task.get("id") and task["id"] not in maintenance_seen and maintenance_report.get("state") != "running":
                             maintenance_seen.add(task["id"])

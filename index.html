@@ -1925,7 +1925,7 @@ function handleVoiceInput(rawText){
   if (/^(open (?:nova )?update manager|check for (?:nova )?updates|show (?:nova lab )?system health|refresh (?:nova )?update status)$/.test(updateVoice)) {
     const panelButton = document.querySelector('[data-panel="updates"]');
     if (!window.NovaSecurity?.isOwner()) { speak("Owner sign-in required."); return; }
-    if (!panelButton || !window.novaUpdateVoice) { speak("Update Manager is not ready."); return; }
+    if (!window.novaUpdateVoice) { speak("Update Manager is not ready."); return; }
     window.novaUpdateVoice(updateVoice);
     return;
   }
@@ -3782,7 +3782,7 @@ function novaPopupClearHistory(button){
 }
 /* NOVA SYSTEM — unified, individually collapsible system + history screen.
    History remains owned by the main NOVA window; the popup reads it live. */
-function openNovaSystemScreen(){
+function openNovaSystemScreen(openUpdates=false){
   const help=`<div class="grid"><div class="item"><b>TALK TO NOVA</b><p>Enable voice control on the main dashboard.</p></div><div class="item"><b>NOVA COMMANDS</b><p>Exact commands for hardware and features.</p></div><div class="item"><b>VOICE COMMANDS</b><p>Natural-language examples.</p></div><div class="item"><b>NOVA HISTORY</b><p>Live activity, saved events, download and clear.</p></div></div>`;
   const panel=(key,name,html,expanded=true)=>`<details class="novaSystemSection" data-nova-section="${key}" ${expanded?'open':''} style="border:1px solid #263241;border-radius:10px;margin:0 0 12px;background:#090e14"><summary style="cursor:pointer;padding:15px 17px;color:#36d9ff;font-weight:800;letter-spacing:1px">${name}</summary><div style="padding:0 16px 16px">${html}</div></details>`;
   const historyTools=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button class="close" type="button" id="novaSystemDownloadHistory">⬇ DOWNLOAD HISTORY</button><button class="close" type="button" id="novaSystemClearHistory">✕ CLEAR HISTORY</button></div>`;
@@ -3801,6 +3801,7 @@ function openNovaSystemScreen(){
     <button type="button" class="close" id="novaHealthRefresh">REFRESH HEALTH</button>`;
   const body=
     panel('health','NOVA SYSTEM HEALTH',health)+
+    panel('updates','NOVA UPDATE MANAGER','<div id="novaUpdateMount"></div>',false)+
     panel('live','NOVA LIVE ACTIVITY',liveHistory)+
     panel('history','NOVA HISTORY',savedHistory)+
     panel('help','NOVA HELP',help)+
@@ -3832,6 +3833,7 @@ function openNovaSystemScreen(){
   const healthStyle=doc.createElement('style');
   healthStyle.textContent=`.novaHealthIntro,.novaHealthFooter{font-size:12px;color:#91a9b8;margin:10px 0 14px}.novaHealthGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.novaHealthItem{background:#101923;border:1px solid #2b3c4c;border-radius:8px;padding:13px;color:#8da7b8;font-size:11px;letter-spacing:1px}.novaHealthItem strong{display:block;margin:8px 0;color:#ffd84d;font-size:16px}.novaHealthItem small{display:block;color:#788899;letter-spacing:0}.novaHealthItem[data-state="online"] strong,.novaHealthItem[data-state="activity"] strong{color:#39ff88}.novaHealthItem[data-state="offline"] strong{color:#ff5570}.novaHealthItem[data-state="unknown"] strong{color:#ffd84d}@media(max-width:650px){.novaHealthGrid{grid-template-columns:1fr}}`;
   doc.head.appendChild(healthStyle);
+  window.novaMountUpdates?.(doc.getElementById('novaUpdateMount'));
   const sections=Array.from(doc.querySelectorAll('.novaSystemSection'));
   const preferenceKey='novaSystemPanelVisibilityV1';
   let prefs={};try{prefs=JSON.parse(localStorage.getItem(preferenceKey)||'{}')||{}}catch(e){}
@@ -3849,6 +3851,7 @@ function openNovaSystemScreen(){
     if(typeof prefs[key]==='boolean')section.open=prefs[key];
     section.addEventListener('toggle',()=>{prefs[key]=section.open;save();updateToggleAllButton()});
   });
+  if(openUpdates)doc.querySelector('[data-nova-section=updates]').open=true;
   const setAll=visible=>{
     sections.forEach(section=>{section.open=visible;prefs[section.dataset.novaSection]=visible});
     save();
@@ -4581,8 +4584,14 @@ window.addEventListener('load',function(){
      });
    };
    const refreshButton=()=>{toggle.textContent=sections.every(x=>x.open)?'HIDE ALL PANELS':'SHOW ALL PANELS';};
-   addSection('library','MEDIA LIBRARY',librarySection);
-   addSection('playlists','PLAYLISTS & EDITOR',playlistSection);
+   const music=document.createElement('div');
+   music.append(librarySection); addSection('library','MUSIC',music);
+   addSection('playlists','PLAYLISTS & EDITOR',playlistSection); music.append(sections[sections.length-1]);
+   for(const folder of ['Music','Videos','Pictures']){
+     const node=document.createElement('div');node.style.padding='12px';
+     const b=document.createElement('button');b.className='control';b.textContent='NOVA LAB '+folder.toUpperCase();b.onclick=()=>window.novaBrowseStorage(folder);node.append(b);
+     if(folder==='Music')music.insertBefore(node,music.lastChild);else addSection(folder.toLowerCase(),folder.toUpperCase(),node);
+   }
    toggle.addEventListener('click',()=>{
      const open=!sections.every(x=>x.open);
      sections.forEach(section=>{section.open=open;saved[section.dataset.section]=open;});
@@ -4618,12 +4627,12 @@ window.addEventListener('load',function(){
  const updates=document.createElement('div');
  updates.className='novaRightPanel';
  updates.innerHTML='<div class="panelHeader">NOVA UPDATE MANAGER</div><div class="panelBody" style="padding:12px;overflow:auto"><button type="button" class="control" id="novaRepoRefresh">REFRESH STATUS</button> <button type="button" class="control" id="novaRepoCheck">CHECK FOR UPDATES</button><p id="novaRepoMessage" role="status">Owner sign-in required.</p><div id="novaHealth" style="padding:8px 0;border-bottom:1px solid currentColor"></div><div id="novaRepoRows"></div><button type="button" class="control" id="novaRestart">RESTART LAB</button><p id="novaMaintenanceStatus" role="status"></p><small>Updates require approval. Recovery references are local Git commits. Restart separately after securing hardware.</small></div>';
- makeFloat('updates',updates,'NOVA UPDATE MANAGER');
- add('UPDATE MANAGER','nova','updates');
+ updates.querySelector('.panelHeader').remove();
+ window.novaMountUpdates=mount=>{if(mount){mount.appendChild(updates);refreshRepos();}};
  const maintenance=async(action,name='',target='')=>{
    if(!window.NovaSecurity?.isOwner())return;
    const warning=action==='restart'?'Disconnect or make all attached hardware safe first. Restart NOVA-LAB-01?':action+' '+name+'? Running software will not restart automatically.';
-   if(prompt(warning+' Type YES to approve.')!=='YES')return;
+   if(updates.ownerDocument.defaultView.prompt(warning+' Type YES to approve.')!=='YES')return;
    try{const r=await NovaSecurity.request('/maintenance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,target,confirm:'YES'})});if(!r.ok)throw new Error('HTTP '+r.status);await refreshRepos();}catch(e){updates.querySelector('#novaMaintenanceStatus').textContent=e.message;}
  };
  updates.querySelector('#novaRestart').onclick=()=>maintenance('restart');
@@ -4693,12 +4702,11 @@ window.addEventListener('load',function(){
    catch(error){updates.querySelector('#novaRepoMessage').textContent='Check request failed: '+error.message;}
    finally{button.disabled=false;}
  });
- setInterval(()=>{if(!panels.updates.hidden && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
+ setInterval(()=>{if(updates.isConnected && updates.ownerDocument.defaultView && !updates.ownerDocument.defaultView.closed && updates.closest('details')?.open && window.NovaSecurity?.isOwner() && !updates.querySelector('#novaRepoRefresh').disabled)refreshRepos();},15000);
  updates.querySelector('#novaRepoRefresh').addEventListener('click',refreshRepos);
  window.novaUpdateVoice=(command)=>{
    if(!window.NovaSecurity?.isOwner())return;
-   const wasHidden=panels.updates.hidden;
-   if(wasHidden)open('updates','nova');
+   openNovaSystemScreen(true);
    if(command.startsWith('check for')){
      updates.querySelector('#novaRepoCheck').click();
      speak('Checking NOVA for updates.');
@@ -4708,7 +4716,6 @@ window.addEventListener('load',function(){
    }
  };
 
- header.querySelector('[data-panel="updates"]').addEventListener('click',()=>{if(!panels.updates.hidden)refreshRepos();});
  setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
 
  add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
@@ -4724,6 +4731,7 @@ window.addEventListener('load',function(){
      .find(b=>b.textContent==='MEDIA');
    if(mediaButton)mediaButton.setAttribute('aria-pressed',String(opening));
  });
+ for(const folder of ['Documents','Downloads','Projects'])add(folder.toUpperCase(),'storage',null,()=>window.novaBrowseStorage(folder));
  mediaModeButton=document.createElement('button');
  mediaModeButton.type='button';mediaModeButton.className='control novaGroupButton novaMediaModeButton';
  mediaModeButton.dataset.group='media';mediaModeButton.textContent='⚡ MEDIA MODE';
@@ -5004,6 +5012,7 @@ window.addEventListener('load',function(){
 <script src="hardware/nova-floating-twins.js?v=10-media-input-repair"></script>
 <script src="hardware/nova-rsr-schematics.js?v=2"></script>
 <script src="hardware/amomii-one/amomii-schematics.js?v=1"></script>
+<script src="modules/nova-storage.js?v=1"></script>
 </body>
 </html>
 
