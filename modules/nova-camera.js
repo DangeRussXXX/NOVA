@@ -56,7 +56,7 @@ function setDesktopCameraStatus(online, text){
 
 async function refreshDesktopCameraList(){
 
-  if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  
 
   const select = novaCameraDocument().getElementById("desktopCameraSelect");
 
@@ -64,7 +64,7 @@ async function refreshDesktopCameraList(){
 
   const previous = select.value;
 
-  const devices = await navigator.mediaDevices.enumerateDevices();
+  const devices = navigator.mediaDevices?.enumerateDevices ? await navigator.mediaDevices.enumerateDevices().catch(()=>[]) : [];
 
   const cameras = devices.filter(device => device.kind === "videoinput");
 
@@ -92,7 +92,10 @@ async function refreshDesktopCameraList(){
 
     select.appendChild(option);
 
-  } else if(previous && cameras.some(camera => camera.deviceId === previous)){
+  }
+  const external = select.ownerDocument.createElement("option");
+  external.value = "nova-external"; external.textContent = "NOVA EXTERNAL CAMERA"; select.appendChild(external);
+  if(previous && Array.from(select.options).some(option => option.value === previous)){
 
     select.value = previous;
 
@@ -107,6 +110,8 @@ async function startDesktopCamera(){
   const select = novaCameraDocument().getElementById("desktopCameraSelect");
 
   if(!video) return;
+  if(select?.value === "nova-external") return startNovaExternalCamera(video);
+  if(novaExternalActive) stopDesktopCamera();
 
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
 
@@ -153,6 +158,7 @@ async function startDesktopCamera(){
 }
 
 function stopDesktopCamera(){
+  stopNovaExternalCamera();
 
   const video = novaCameraDocument().getElementById("desktopCameraVideo");
 
@@ -180,7 +186,7 @@ function stopDesktopCamera(){
 
 async function changeDesktopCamera(){
 
-  if(desktopCameraStream) await startDesktopCamera();
+  if(desktopCameraStream || novaExternalActive) { stopDesktopCamera(); await startDesktopCamera(); }
 
 }
 
@@ -622,7 +628,7 @@ function openNovaCameraScreen(){
   }
   novaCameraPopupWindow=w;
   w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>NOVA DESKTOP CAMERA</title></head><body style="margin:0;background:#070a0f;color:#d9e4ef"><div id="cameraHost"></div></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>NOVA CAMERA</title></head><body style="margin:0;background:#070a0f;color:#d9e4ef"><div id="cameraHost"></div></body></html>`);
   w.document.close();
 
   const novaCssLink=w.document.createElement("link");
@@ -674,6 +680,7 @@ function openNovaCameraScreen(){
   if(popupBody && cameraControls)popupBody.insertBefore(cameraControls,popupBody.firstChild);
 
   w.addEventListener("beforeunload",()=>{
+    stopDesktopCamera();
     novaCameraPopupWindow=null;
     const stack=document.querySelector(".novaPanelStack");
     if(stack){
@@ -707,3 +714,51 @@ if(document.readyState==="loading"){
   document.addEventListener("DOMContentLoaded",novaDefaultCameraExpanded,{once:true});
 
 }else novaDefaultCameraExpanded();
+
+// External JPEG frames are rendered to a canvas stream, retaining existing controls.
+let novaExternalActive = false;
+let novaExternalGeneration = 0;
+let novaExternalAbort = null;
+function stopNovaExternalCamera(){
+  if(!novaExternalActive) return;
+  novaExternalActive = false;
+  novaExternalGeneration++;
+  novaExternalAbort?.abort();
+  window.NovaSecurity?.request('/camera/stop',{method:'POST'}).catch(()=>{});
+}
+async function startNovaExternalCamera(video){
+  stopDesktopCamera();
+  if(!window.NovaSecurity?.isOwner()){
+    setDesktopCameraStatus(false,'OWNER SIGN-IN REQUIRED');
+    window.NovaSecurity?.requireOwner(); return;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width=640; canvas.height=480;
+  const ctx=canvas.getContext('2d');
+  if(!canvas.captureStream){setDesktopCameraStatus(false,'EXTERNAL CAMERA NOT SUPPORTED');return;}
+  novaExternalActive=true;
+  const generation=++novaExternalGeneration;
+  const abort=new AbortController(); novaExternalAbort=abort;
+  desktopCameraStream=canvas.captureStream(5);
+  video.srcObject=desktopCameraStream;
+  video.play().catch(()=>{});
+  setDesktopCameraStatus(false,'CONNECTING TO NOVA-LAB-01');
+  while(novaExternalActive && generation===novaExternalGeneration){
+    try{
+      const response=await window.NovaSecurity.request('/camera/frame',{signal:abort.signal});
+      if(generation!==novaExternalGeneration) return;
+      if(response.status===204){setDesktopCameraStatus(false,'WAITING FOR EXTERNAL CAMERA');}
+      else if(response.ok){
+        const bitmap=await createImageBitmap(await response.blob());
+        if(generation!==novaExternalGeneration){bitmap.close();return;}
+        ctx.drawImage(bitmap,0,0,640,480); bitmap.close();
+        setDesktopCameraStatus(true,'NOVA EXTERNAL CAMERA ONLINE');
+      }else throw new Error('Camera server HTTP '+response.status);
+    }catch(error){
+      if(generation!==novaExternalGeneration)return;
+      stopDesktopCamera(); setDesktopCameraStatus(false,error.message);return;
+    }
+    await new Promise(resolve=>setTimeout(resolve,200));
+  }
+}
+window.addEventListener('pagehide',()=>{stopDesktopCamera();});

@@ -9,7 +9,7 @@ import urllib.request
 from collections import deque
 from functools import wraps
 
-from flask import Flask, request, jsonify, send_from_directory, redirect
+from flask import Flask, request, jsonify, send_from_directory, redirect, Response
 from flask_cors import CORS
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -33,6 +33,7 @@ ORIGIN = os.getenv(
 CORS(
     app,
     resources={
+        r"/camera/.*": {"origins": [ORIGIN]},
         r"/auth/*": {"origins": [ORIGIN]},
         r"/command": {"origins": [ORIGIN]},
         r"/response": {"origins": [ORIGIN]},
@@ -456,6 +457,51 @@ def vehicle_home():
 @app.get("/vehicle/<path:filename>")
 def vehicle_files(filename):
     return send_from_directory(VEHICLE_DIR, filename)
+
+
+# External camera: short-lived viewer lease and latest frame only.
+camera_lock = threading.Lock()
+camera_state = {"until": 0.0, "frame": None, "received": 0.0}
+
+@app.get("/camera/lease")
+@require(relay_auth)
+def camera_lease():
+    with camera_lock:
+        return jsonify(active=time.monotonic() < camera_state["until"])
+
+@app.post("/camera/frame")
+@require(relay_auth)
+def camera_upload():
+    limit = 512 * 1024
+    if request.mimetype != "image/jpeg" or (request.content_length is not None and request.content_length > limit):
+        return jsonify(ok=False), 400
+    data = request.stream.read(limit + 1)
+    if len(data) > limit or not data.startswith(b"\xff\xd8") or not data.endswith(b"\xff\xd9"):
+        return jsonify(ok=False), 400
+    with camera_lock:
+        if time.monotonic() < camera_state["until"]:
+            camera_state.update(frame=data, received=time.monotonic())
+    return jsonify(ok=True)
+
+@app.get("/camera/frame")
+@require(google_owner)
+def camera_view():
+    with camera_lock:
+        now = time.monotonic()
+        if now >= camera_state["until"]:
+            camera_state.update(frame=None, received=0.0)
+        camera_state["until"] = now + 10
+        frame = camera_state["frame"] if now - camera_state["received"] < 5 else None
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    return Response(frame or b"", status=200 if frame else 204,
+                    mimetype="image/jpeg", headers=headers)
+
+@app.post("/camera/stop")
+@require(google_owner)
+def camera_stop():
+    with camera_lock:
+        camera_state.update(until=0.0, frame=None, received=0.0)
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":
