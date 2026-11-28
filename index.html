@@ -754,8 +754,8 @@ body.novaElectricMediaMode .novaWelcomeMarquee #now{animation:novaWildRainbow 1.
 </div>
 </div>
 </div><div class="panel card">
-<div class="panelHeader">PORTABLE TRAINER CONTROLLER</div>
-<div class="panelBody"><div class="browserHint">CONTROLLER RESERVED — COMING NEXT</div></div>
+<div class="panelHeader">NOVA WAREHOUSE</div>
+<div class="panelBody"><div class="browserHint">Warehouse module loading...</div></div>
 </div>
 </div>
 </div>
@@ -4298,6 +4298,7 @@ if(document.readyState==="loading"){
 <script src="modules/nova-mail.js?v=2"></script>
 <script src="modules/nova-mail-voice.js?v=2"></script>
 <script src="modules/nova-camera.js"></script>
+<script src="modules/nova-warehouse.js"></script>
 <script src="modules/nova-media.js?v=8"></script>
 <script src="modules/nova-lyrics-ticker.js?v=2"></script>
 <script src="modules/nova-universal.js?v=1.9.24"></script>
@@ -4366,7 +4367,7 @@ window.addEventListener('load', function () {
     'NOVA BROWSER',
     'AMOMII HARDWARE CONTROLLER',
     'RSR TRAINER ONE CONTROLLER',
-    'PORTABLE TRAINER CONTROLLER'
+    'NOVA WAREHOUSE'
   ]);
   Array.from(stack.querySelectorAll(':scope > .panel')).forEach(panel => {
     const header = panel.querySelector(':scope > .panelHeader');
@@ -4606,7 +4607,8 @@ window.addEventListener('load',function(){
  makeFloat('library',left,'MEDIA LIBRARY & PLAYLISTS');
  const rightPanels=[...right.querySelectorAll('.novaRightPanel')];
  for(const node of rightPanels){const title=(node.querySelector('.panelHeader')?.textContent||'').toUpperCase();
-   const key=title.includes('BROWSER')?'browser':title.includes('AMOMII')?'amomii':title.includes('RSR')?'rsr':title.includes('PORTABLE')?'portable':null;
+   const key=title.includes('BROWSER')?'browser':title.includes('AMOMII')?'amomii':title.includes('RSR')?'rsr':title.includes('WAREHOUSE')?'warehouse':null;
+   if(key==='warehouse' && typeof window.novaCreateWarehouse==='function'){const warehouse=window.novaCreateWarehouse();node.replaceWith(warehouse);makeFloat(key,warehouse,'NOVA WAREHOUSE');continue;}
    if(key){const body=node.querySelector('.panelBody');body?.classList.remove('collapsed');makeFloat(key,node,key.toUpperCase());}
  }
  // Remove the old empty columns from the orb area while retaining their IDs in the DOM.
@@ -4748,7 +4750,7 @@ window.addEventListener('load',function(){
 
  setInterval(()=>{if(!window.NovaSecurity?.isOwner()){updates.querySelector('#novaDeployStatus').textContent='Owner sign-in required.';updates.querySelector('#novaRepoRows').replaceChildren();updates.querySelector('#novaHealth').replaceChildren();updates.querySelector('#novaRepoMessage').textContent='Owner sign-in required.';}},1000);
 
- add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('PORTABLE TRAINER','hardware','portable');divider();
+ add('AMOMII','hardware','amomii',()=>window.novaOpenAMOMII());add('RSR TRAINER','hardware','rsr',()=>novaOpenRSR());add('WAREHOUSE','hardware','warehouse');divider();
  // One MEDIA button toggles the single combined media window.
  add('MEDIA','media',null,()=>{
    const mediaPanel=panels.library;
