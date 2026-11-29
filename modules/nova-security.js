@@ -8,10 +8,13 @@
   function expire(){idToken='';owner=false;expiresAt=0; render();}
   function requireOwner(){render(); const el=document.getElementById('novaOwnerAccess'); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'});}
   async function request(path,opts={}){
-    if(!isOwner()) throw new Error('Owner sign-in required');
+    if(!isOwner()){expire();throw new Error('Owner sign-in required');}
     const headers=new Headers(opts.headers||{});
     headers.set('Authorization','Bearer '+idToken);
-    return fetch(API+path,{...opts,headers,cache:'no-store'});
+    const token=idToken;
+    const result=await fetch(API+path,{...opts,headers,cache:'no-store'});
+    if(result.status===401 && idToken===token)expire();
+    return result;
   }
   function render(){
     const state=document.getElementById('novaOwnerState');
@@ -43,6 +46,7 @@
       google.accounts.id.renderButton(document.getElementById('novaGoogleButton'),{theme:'outline',size:'medium',text:'signin_with'});
     }else setTimeout(start,400);};
     start();render();
+    setInterval(()=>{if(owner && !isOwner())expire();},1000);
   }
   window.NovaSecurity={isOwner,expire,requireOwner,request};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true}); else init();

@@ -4290,7 +4290,7 @@ if(document.readyState==="loading"){
 
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="modules/nova-security.js?v=2"></script>
+<script src="modules/nova-security.js?v=3"></script>
 <script src="hardware/nova-hardware.js?v=2"></script>
 <script src="hardware/amomii-one/amomii-one.js?v=1.0.0"></script>
 <script src="modules/nova-browser.js"></script>
@@ -4643,6 +4643,8 @@ window.addEventListener('load',function(){
  updates.querySelector('#novaRestart').onclick=()=>maintenance('restart');
  const refreshRepos=async()=>{
    const message=updates.querySelector('#novaRepoMessage'), rows=updates.querySelector('#novaRepoRows'), button=updates.querySelector('#novaRepoRefresh');
+   const deploy=updates.querySelector('#novaDeployStatus');
+   if(window.NovaSecurity?.isOwner() && deploy.textContent==='Owner sign-in required.')deploy.textContent='';
    rows.replaceChildren();
    const healthBox=updates.querySelector('#novaHealth');healthBox.replaceChildren();
    if(!window.NovaSecurity?.isOwner()){message.textContent='Owner sign-in required.';return;}
