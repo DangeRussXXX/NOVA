@@ -4,7 +4,7 @@
  const hiddenKey='novaRemoteMediaHiddenV1';
  let hidden=new Set();try{hidden=new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'))}catch(e){}
  function job(parts,op='browse',data=''){
-  const run=async()=>{let r=await NovaSecurity.request('/storage/transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({parts,op,data})});if(!r.ok)throw Error('Storage HTTP '+r.status);const {id}=await r.json();for(let i=0;i<55;i++){await new Promise(r=>setTimeout(r,2000));r=await NovaSecurity.request('/storage/result/'+encodeURIComponent(id));if(!r.ok)throw Error('Storage HTTP '+r.status);const {result}=await r.json();if(result){if(result.error)throw Error(result.error);return result;}}throw Error('NOVA Lab did not respond');};
+  const run=async()=>{let r;const deadline=Date.now()+135000;do{r=await NovaSecurity.request('/storage/transfer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({parts,op,data})});if(r.status!==409)break;status('NOVA Lab storage busy — waiting to '+op+' '+parts.join(' / '));await new Promise(resolve=>setTimeout(resolve,2500));}while(Date.now()<deadline);if(!r.ok)throw Error('Storage HTTP '+r.status);const {id}=await r.json();for(let i=0;i<55;i++){await new Promise(r=>setTimeout(r,2000));r=await NovaSecurity.request('/storage/result/'+encodeURIComponent(id));if(!r.ok)throw Error('Storage HTTP '+r.status);const {result}=await r.json();if(result){if(result.error)throw Error(result.error);return result;}}throw Error('NOVA Lab did not respond');};
   const p=queue.then(run);queue=p.catch(()=>{});return p;
  }
  const audio=/\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i;
