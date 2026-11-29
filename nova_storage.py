@@ -1,4 +1,5 @@
 import os
+import ntpath
 from pathlib import Path
 from itertools import islice
 ROOT = Path(r'C:\Users\risro')
@@ -27,6 +28,15 @@ def browse(parts):
 # Bounded transfers; never overwrite existing files.
 import base64
 LIMIT = 8 * 1024 * 1024
+def reserved_filename(name):
+    # pathlib.Path.is_reserved was removed in Python 3.15.
+    if hasattr(ntpath, 'isreserved'):
+        return ntpath.isreserved(name)
+    stem = name.split('.', 1)[0].rstrip(' ').upper()
+    return (any(ord(c) < 32 or c in '<>"|?*' for c in name)
+            or stem in {'CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$'}
+            or stem in {prefix + digit for prefix in ('COM', 'LPT') for digit in '123456789¹²³'})
+
 def execute_storage(task):
     op=task.get('op','browse')
     parts=task['parts']
@@ -40,9 +50,12 @@ def execute_storage(task):
         return {'data':base64.b64encode(data).decode('ascii'),'modified':int(p.stat().st_mtime*1000)}
     if op=='upload':
         parent=resolve_parts(parts[:-1]); name=parts[-1]
-        if not isinstance(name,str) or not name or name in ('.','..') or any(c in name for c in '/\\:\x00') or name.endswith((' ','.')) or Path(name).is_reserved(): raise ValueError('Invalid filename')
+        if not isinstance(name,str) or not name or name in ('.','..') or any(c in name for c in '/\\:\x00') or name.endswith((' ','.')) or reserved_filename(name): raise ValueError('Invalid filename')
         data=base64.b64decode(task['data'],validate=True)
         if len(data)>LIMIT: raise ValueError('File exceeds 8 MiB limit')
-        with (parent/name).open('xb') as f: f.write(data)
+        try:
+            with (parent/name).open('xb') as f: f.write(data)
+        except PermissionError:
+            raise ValueError('Windows denied write access to the destination folder') from None
         return {'uploaded':True}
     raise ValueError('Invalid operation')
