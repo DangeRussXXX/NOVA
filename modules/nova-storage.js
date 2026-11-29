@@ -21,6 +21,16 @@ window.novaBrowseStorage=function(folder){
     const ext=row.name.split('.').pop().toLowerCase(),type=types[ext]||'application/octet-stream';const name=doc.createElement('span');name.textContent=row.name+' · '+row.size.toLocaleString()+' bytes ';line.append(name);
     const retrieve=async(mode)=>run(async()=>{if(row.size>limit)throw Error('Maximum file size: 8 MiB');status.textContent='Retrieving '+row.name+'…';const r=await job([...parts,row.name],'read');const bytes=Uint8Array.from(atob(r.data),c=>c.charCodeAt(0));const file=new File([bytes],row.name,{type,lastModified:r.modified});
       if(mode==='music'){addMusicFiles([file],false,false);const idx=musicLibrary.findIndex(x=>x.file.name===file.name&&x.file.size===file.size&&x.file.lastModified===file.lastModified);if(idx>=0)playMusic(idx);}
+      else if(type==='application/pdf'&&mode==='open'){
+        // Chrome's PDF plugin can fail inside an about:blank popup iframe.
+        // Use a top-level browser tab and an explicit user-activated link instead.
+        const url=w.URL.createObjectURL(file);urls.push(url);
+        const previous=line.querySelector('.nova-pdf-actions');if(previous)previous.remove();
+        const actions=doc.createElement('div');actions.className='nova-pdf-actions';actions.style.padding='10px 0';
+        const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.className='close';link.textContent='VIEW PDF IN NEW TAB';actions.append(link);
+        const save=doc.createElement('a');save.href=url;save.download=row.name;save.className='close';save.textContent='SAVE PDF';save.style.marginLeft='8px';actions.append(save);
+        line.append(actions);status.textContent='PDF ready — select VIEW PDF IN NEW TAB';return;
+      }
       else{const url=w.URL.createObjectURL(file);urls.push(url);if(mode==='download'||type==='application/octet-stream'){const a=doc.createElement('a');a.href=url;a.download=row.name;line.append(a);a.click();a.remove();}else{const el=doc.createElement(type.startsWith('image/')?'img':type.startsWith('video/')?'video':type.startsWith('audio/')?'audio':'iframe');el.src=url;el.style.maxWidth='100%';if(el.tagName==='IFRAME'){el.style.width='100%';el.style.height='65vh';if(type!=='application/pdf')el.setAttribute('sandbox','');}if(['AUDIO','VIDEO'].includes(el.tagName))el.controls=true;line.append(el);if(type==='application/pdf'){const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open PDF in new tab';link.style.display='block';line.append(link);}}}
       status.textContent='Ready: '+row.name;});
     button(line,'OPEN',()=>retrieve(type.startsWith('audio/')&&folder==='Music'?'music':'open'));button(line,'DOWNLOAD',()=>retrieve('download'));if(folder==='Music'&&type.startsWith('audio/'))button(line,'ADD / PLAY',()=>retrieve('music'));
