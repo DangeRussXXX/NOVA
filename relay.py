@@ -2,8 +2,11 @@
 
 import os
 import threading
+import sys
+import subprocess
+from pathlib import Path
 try:
-    from nova_maintenance import execute
+    from nova_maintenance import execute, auto_update
 except Exception as exc:
     execute = None
     print("Maintenance unavailable:", type(exc).__name__)
@@ -113,12 +116,19 @@ def main():
     from nova_storage import execute_storage
     storage_report = {}
     storage_seen = None
+    storage_busy = threading.Event()
+    restart_requested = threading.Event()
+    auto_busy = threading.Event()
+    next_auto = time.monotonic() + 120
+    last_hardware = time.monotonic()
+    auto_enabled = os.environ.get("NOVA_AUTO_UPDATE", "1") == "1"
     def run_storage(task):
         try: result=execute_storage(task)
         except ValueError as exc: result={'error':str(exc)}
         except FileExistsError: result={'error':'File already exists; upload refused'}
         except Exception: result={'error':'Folder unavailable or access denied'}
         storage_report.update(id=task['id'],result=result)
+        storage_busy.clear()
 
     maintenance_report = {}
     maintenance_seen = set()
@@ -126,6 +136,8 @@ def main():
         try:
             message = execute(task)
             maintenance_report.update(state="done", message=message)
+            if task["action"] in ("restart", "install", "rollback"):
+                restart_requested.set()
         except Exception as exc:
             maintenance_report.update(state="failed", message=type(exc).__name__ + ": " + (str(exc) if isinstance(exc, ValueError) else "Operation failed; inspect locally"))
     health_snapshot = {}
@@ -176,6 +188,16 @@ def main():
 
         while True:
             now = time.monotonic()
+            if auto_enabled and now >= next_auto and now-last_hardware >= 120 and not pending and not storage_busy.is_set() and maintenance_report.get("state") != "running" and not restart_requested.is_set():
+                next_auto = now + 60
+                # Run synchronously to avoid concurrent maintenance or command delivery.
+                try:
+                    message = auto_update() if execute is not None else None
+                    if message:
+                        print("NOVA automatic update:", message, flush=True)
+                        return 75
+                except Exception as exc:
+                    print("NOVA automatic update deferred:", type(exc).__name__, flush=True)
             try:
                 # Drain serial first, even if the cloud is rate limiting us.
                 for _ in range(MAX_SERIAL_LINES_PER_PASS):
@@ -201,6 +223,7 @@ def main():
                         if cmd:
                             if is_approved(cmd):
                                 print(">>> RECEIVED APPROVED COMMAND:", repr(cmd))
+                                last_hardware = time.monotonic()
                                 ser.write((cmd + "\n").encode("ascii"))
                             else:
                                 print(">>> REJECTED UNAPPROVED COMMAND:", repr(cmd[:120]))
@@ -273,9 +296,12 @@ def main():
                             timeout=30,
                         )
                         heartbeat.raise_for_status()
+                        if restart_requested.is_set() and maintenance_report.get("state") == "done" and not storage_busy.is_set():
+                            return 75
                         storage_task=heartbeat.json().get('storage_job')
                         if isinstance(storage_task,dict) and storage_task.get('id')!=storage_seen:
                             storage_seen=storage_task['id']
+                            storage_busy.set()
                             threading.Thread(target=run_storage,args=(storage_task,),daemon=True).start()
                         task = heartbeat.json().get("maintenance_job")
                         if execute is not None and isinstance(task, dict) and task.get("id") and task["id"] not in maintenance_seen and maintenance_report.get("state") != "running":
@@ -308,4 +334,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--nova-worker" in sys.argv:
+        sys.exit(main() or 0)
+    # Keep the scheduled task alive while replacing only its relay worker.
+    # Each child imports the current on-disk code and releases COM on exit.
+    while True:
+        code = subprocess.call([sys.executable, str(Path(__file__).resolve()), "--nova-worker"])
+        if code != 75:
+            sys.exit(code or 1)  # existing Task Scheduler failure recovery
+        time.sleep(2)
+

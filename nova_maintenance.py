@@ -10,9 +10,7 @@ def execute(job):
     if time.time() > job['expires']:
         raise ValueError('Request expired')
     if action == 'restart':
-        if os.name != 'nt': raise ValueError('Windows required')
-        subprocess.run(['shutdown.exe','/r','/t','30'], check=True, timeout=10)
-        return 'Restart scheduled in 30 seconds'
+        return 'Relay restart requested; Windows remains running'
     if name not in REPOSITORIES or action not in ('install','rollback'):
         raise ValueError('Unsupported action')
     folder = Path(__file__).resolve().parent
@@ -44,3 +42,20 @@ def execute(job):
         git('reset','--keep',new)
     if git('rev-parse','HEAD') != new: raise ValueError('Verification failed')
     return f'{name}: {old[:7]} -> {new[:7]}; running processes unchanged'
+
+
+def auto_update():
+    """Fetch only main, and reuse the existing guarded fast-forward installer."""
+    folder = Path(__file__).resolve().parent
+    def git(*args):
+        return subprocess.check_output(['git','-C',str(folder),*args], text=True,
+            stderr=subprocess.DEVNULL, timeout=45,
+            env=dict(os.environ,GIT_TERMINAL_PROMPT='0',GCM_INTERACTIVE='Never')).strip()
+    if git('symbolic-ref','--short','HEAD') != 'main' or git('status','--porcelain'):
+        return None
+    if git('rev-parse','--abbrev-ref','@{upstream}') != 'origin/main':
+        return None
+    git('fetch','--no-tags','--no-recurse-submodules','origin')
+    old, new = git('rev-parse','HEAD'), git('rev-parse','origin/main')
+    if old == new: return None
+    return execute(dict(action='install', name='NOVA', target=new, expires=time.time()+120))
