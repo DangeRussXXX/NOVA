@@ -4301,7 +4301,8 @@ if(document.readyState==="loading"){
 <script src="modules/nova-warehouse.js"></script>
 <script src="modules/nova-media.js?v=8"></script>
 <script src="modules/nova-lyrics-ticker.js?v=2"></script>
-<script src="modules/nova-universal.js?v=1.9.24"></script>
+<script src="modules/nova-remote-media.js?v=1"></script>
+<script src="modules/nova-universal.js?v=1.9.25"></script>
 <script src="intelligence/nova-intelligence.js"></script>
 <script>
 /* Layout-only bridge: preserve media module's scoped initialization and its live event handlers. */
@@ -4591,9 +4592,9 @@ window.addEventListener('load',function(){
    const music=document.createElement('div');
    music.append(librarySection); addSection('library','MUSIC',music);
    addSection('playlists','PLAYLISTS & EDITOR',playlistSection); music.append(sections[sections.length-1]);
-   for(const folder of ['Music','Videos','Pictures']){
+   for(const folder of ['Videos','Pictures']){
      const node=document.createElement('div');node.style.padding='12px';
-     const b=document.createElement('button');b.className='control';b.textContent='NOVA LAB '+folder.toUpperCase();b.onclick=()=>window.novaBrowseStorage(folder);node.append(b);
+     const b=document.createElement('button');b.className='control';b.textContent='BROWSE '+folder.toUpperCase();b.onclick=()=>window.novaBrowseStorage(folder);node.append(b);
      if(folder==='Music')music.insertBefore(node,music.lastChild);else addSection(folder.toLowerCase(),folder.toUpperCase(),node);
    }
    toggle.addEventListener('click',()=>{
@@ -4616,7 +4617,7 @@ window.addEventListener('load',function(){
  const open=(key,group)=>{
    const shell=panels[key];if(!shell)return;
    const show=shell.hidden;
-   Object.values(panels).forEach(p=>p.hidden=true);
+   Object.values(panels).forEach(p=>{if(p!==panels.library)p.hidden=true;});
    shell.hidden=!show;
    theme(show?group:'nova');
    document.querySelectorAll('.novaGroupButton').forEach(b=>b.setAttribute('aria-pressed',String(show&&b.dataset.panel===key)));
@@ -4624,9 +4625,9 @@ window.addEventListener('load',function(){
  const add=(label,group,key,fn)=>{
    const b=document.createElement('button');b.type='button';b.className='control novaGroupButton';b.textContent=label;b.dataset.group=group;
    if(key)b.dataset.panel=key;b.setAttribute('aria-pressed','false');
-   b.addEventListener('click',()=>{if(fn){Object.values(panels).forEach(p=>p.hidden=true);theme(group);fn();}else open(key,group);});header.appendChild(b);
+   b.addEventListener('click',()=>{if(fn){Object.values(panels).forEach(p=>{if(p!==panels.library)p.hidden=true;});theme(group);fn();}else open(key,group);});header.appendChild(b);
  };
- header.querySelectorAll('button').forEach(b=>{b.classList.add('novaGroupButton');b.dataset.group='nova';b.addEventListener('click',()=>{Object.values(panels).forEach(p=>p.hidden=true);theme('nova');});});
+ header.querySelectorAll('button').forEach(b=>{b.classList.add('novaGroupButton');b.dataset.group='nova';b.addEventListener('click',()=>{Object.values(panels).forEach(p=>{if(p!==panels.library)p.hidden=true;});theme('nova');});});
  const divider=()=>{const e=document.createElement('span');e.className='novaGroupDivider';e.setAttribute('aria-hidden','true');header.appendChild(e);};
  add('NOVA BROWSER','nova','browser');divider();
  const updates=document.createElement('div');
@@ -4757,9 +4758,10 @@ window.addEventListener('load',function(){
  add('MEDIA','media',null,()=>{
    const mediaPanel=panels.library;
    if(!mediaPanel)return;
-   const opening=mediaPanel.hidden;
-   Object.values(panels).forEach(p=>p.hidden=true);
-   mediaPanel.hidden=!opening;
+   const opening=true;
+   Object.values(panels).forEach(p=>{if(p!==panels.library)p.hidden=true;});
+   mediaPanel.hidden=false;
+   window.NovaRemoteMedia?.refresh().catch(e=>console.warn("Media discovery:",e));
    theme(opening?'media':'nova');
    const mediaButton=[...header.querySelectorAll('.novaGroupButton')]
      .find(b=>b.textContent==='MEDIA');
@@ -4974,7 +4976,7 @@ window.addEventListener('load',function(){
 })();
 
 </script>
-<script src="modules/nova-library-management.js?v=8"></script>
+<script src="modules/nova-library-management.js?v=9"></script>
 
 <script id="novaReversibleVideoOrbNavigation">
 /* Reversible presentation switch: do not remove, reload or pause video. */

@@ -8,6 +8,7 @@ const media=()=>{
  try{musicLibrary.forEach(x=>a.push({type:'music',key:'music:'+trackKey(x.file),name:x.file.name}));}catch(e){}
  try{videoLibrary.forEach(x=>a.push({type:'video',key:'video:'+trackKey(x.file),name:x.file.name}));}catch(e){}
  try{novaYtSaved.forEach(x=>a.push({type:'youtube',key:'youtube:'+x.id,name:x.url||x.id}));}catch(e){}
+ if(window.NovaSecurity?.isOwner())a.push(...(window.NovaRemoteMedia?.items||[]));
  return a;
 };
 function dialog(message){return new Promise(resolve=>{
@@ -31,15 +32,19 @@ function dbAction(name,version,store,operation,key){return new Promise((resolve,
 function prune(keys){try{const k='novaUniversalPlaylistsV1',ps=JSON.parse(localStorage.getItem(k)||'[]');if(Array.isArray(ps)){ps.forEach(p=>{if(Array.isArray(p.items))p.items=p.items.filter(x=>!keys.has(x.key))});localStorage.setItem(k,JSON.stringify(ps))}}catch(e){console.warn('NOVA playlist cleanup:',e)}}
 async function remove(targets){const all=media();const keys=new Set(targets.map(x=>x.key));
  if(targets.length===all.length){await dbAction('novaPersistentPlaylistDB',2,'tracks','clear');await dbAction('novaVideoPlaylistV2',1,'videos','clear');try{localStorage.setItem('novaPersistentPlaylistOrderV1','[]')}catch(e){}}
- else for(const x of targets){if(x.type==='music')await dbAction('novaPersistentPlaylistDB',2,'tracks','delete',x.key.slice(6));if(x.type==='video')await dbAction('novaVideoPlaylistV2',1,'videos','delete',x.key.slice(6))}
+ else for(const x of targets){if(x.key.startsWith('music:'))await dbAction('novaPersistentPlaylistDB',2,'tracks','delete',x.key.slice(6));if(x.key.startsWith('video:'))await dbAction('novaVideoPlaylistV2',1,'videos','delete',x.key.slice(6))}
  try{for(const x of targets.filter(x=>x.type==='youtube')){const i=novaYtSaved.findIndex(y=>y.id===x.key.slice(8));if(i>=0)novaYtSaved.splice(i,1)}if(targets.some(x=>x.type==='youtube')&&typeof novaSaveYt==='function')novaSaveYt()}catch(e){console.warn(e)}
- prune(keys);location.reload();
+ window.NovaRemoteMedia?.remove(keys);
+ for(const [list,prefix] of [[musicLibrary,'music:'],[videoLibrary,'video:']])for(let i=list.length-1;i>=0;i--){if(keys.has(prefix+trackKey(list[i].file))){URL.revokeObjectURL(list[i].url);list.splice(i,1);}}
+ musicIndex=-1;videoIndex=-1;document.getElementById('audioPlayer')?.pause();document.getElementById('videoPlayer')?.pause();
+ try{renderMusicList();novaRenderVideoList();saveCurrentPlaylistOrder();}catch(e){console.warn(e)}
+ prune(keys);window.dispatchEvent(new CustomEvent('nova:library-removed',{detail:[...keys]}));
 }
 function init(){const list=$('library');if(!list)return;
  let bar=$('novaMediaCountBar');if(!bar){bar=document.createElement('div');bar.id='novaMediaCountBar';list.before(bar)}
  let clear=$('novaRemoveAllLibrary');if(!clear){clear=document.createElement('button');clear.id='novaRemoveAllLibrary';clear.type='button';clear.className='novaRemoveAllLibrary';clear.textContent='REMOVE ALL FROM LIBRARY';list.before(clear)}
  let busy=false;
- async function act(targets){if(busy||!targets.length)return;const msg=targets.length===1?`Remove "${targets[0].name}" from NOVA's library?\n\nYour original computer file will NOT be deleted.`:`Remove ALL ${targets.length} media items from NOVA?\n\nYour original computer files will NOT be deleted.`;if(!await dialog(msg))return;busy=true;try{await remove(targets)}catch(e){console.error('NOVA media removal failed',e);const msg=document.createElement('p');msg.textContent='Could not remove media: '+e.message;msg.style.color='#ff9999';bar.after(msg);busy=false}}
+ async function act(targets){if(busy||!targets.length)return;const msg=targets.length===1?`Remove "${targets[0].name}" from NOVA's library?\n\nYour original computer file will NOT be deleted.`:`Remove ALL ${targets.length} media items from NOVA?\n\nYour original computer files will NOT be deleted.`;if(!await dialog(msg))return;busy=true;try{await remove(targets)}catch(e){console.error('NOVA media removal failed',e);const msg=document.createElement('p');msg.textContent='Could not remove media: '+e.message;msg.style.color='#ff9999';bar.after(msg);busy=false}finally{busy=false}}
  clear.addEventListener('click',()=>act(media()));
  // Delegate clicks: rows are re-created on every search/filter/library refresh.
  list.addEventListener('click',e=>{const b=e.target.closest('.novaRemoveLibrary');if(!b)return;e.preventDefault();e.stopPropagation();const x=media().find(x=>x.key===b.dataset.novaRemove);if(x)act([x])});

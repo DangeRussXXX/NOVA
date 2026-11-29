@@ -118,6 +118,7 @@ function sourceItems(){
 
 
 
+ if(window.NovaSecurity?.isOwner())all.push(...(window.NovaRemoteMedia?.items||[]));
  return all;
 
 
@@ -1040,7 +1041,8 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
    }).catch(error=>console.warn("NOVA YouTube autoplay listener unavailable:",error));
  }
 
- function playAt(i){const p=selected(),item=p?.items[i];if(!item)return;const source=resolve(item);if(!source){notify("Media file unavailable. Restore or re-add the file.");renderTracks();return;}novaYtGeneration++;novaYtEndHandled=false;novaStopYouTubeSync();novaYtPlayer=null;stopEngines();youtubePaused=false;activeIndex=i;activeType=item.type;let stage=$("novaNativeAudioStage");if(!stage){stage=document.createElement("div");stage.id="novaNativeAudioStage";stage.hidden=true;host.append(stage);}stage.replaceChildren();if(hybridStage)hybridStage.replaceChildren();activeMedia=null;ytFrame=null;hybridVideoVisible=true;hybridMode(item.type,item.name);if(backButton)backButton.textContent="RETURN TO ORB";if(item.type==="youtube"){const id=source.id||item.key.slice(8);const frame=document.createElement("iframe");frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.src="https://www.youtube.com/embed/"+encodeURIComponent(id)+"?enablejsapi=1&autoplay=1&playsinline=1&origin="+encodeURIComponent(location.origin);if(hybridStage){hybridStage.append(frame);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(frame);ytFrame=frame;novaWatchYouTubeEnd(frame,novaYtGeneration);$("seek").disabled=true;}else{const media=document.createElement(item.type==="video"?"video":"audio");media.controls=item.type==="video";media.autoplay=false;media.src=source.url;media.volume=Number($("volume").value);media.addEventListener("ended",()=>next());media.addEventListener("timeupdate",()=>{if(Number.isFinite(media.duration)&&media.duration>0)$("seek").value=String(100*media.currentTime/media.duration)});if(item.type==="video"&&hybridStage){hybridStage.append(media);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(media);activeMedia=media;$("seek").disabled=false;media.play().catch(()=>{notify("Playback was blocked. Press PLAY to start.");emitMediaState("paused",{title:item.name});});}notify("NOW PLAYING: "+item.name);
+ let remotePlayGeneration=0,remoteObjectUrl=null;
+ async function playAt(i){const generation=++remotePlayGeneration;const p=selected(),item=p?.items[i];if(!item)return;const source=resolve(item);if(!source){notify("Media file unavailable. Restore or re-add the file.");renderTracks();return;}if(source.remote){notify("Retrieving "+item.name+" from NOVA Lab…");try{source.url=await window.NovaRemoteMedia.load(source);}catch(e){notify(e.message);return;}if(generation!==remotePlayGeneration||selected()!==p||p.items[i]!==item){URL.revokeObjectURL(source.url);return;}}novaYtGeneration++;novaYtEndHandled=false;novaStopYouTubeSync();novaYtPlayer=null;stopEngines();if(remoteObjectUrl)URL.revokeObjectURL(remoteObjectUrl);remoteObjectUrl=source.remote?source.url:null;youtubePaused=false;activeIndex=i;activeType=item.type;let stage=$("novaNativeAudioStage");if(!stage){stage=document.createElement("div");stage.id="novaNativeAudioStage";stage.hidden=true;host.append(stage);}stage.replaceChildren();if(hybridStage)hybridStage.replaceChildren();activeMedia=null;ytFrame=null;hybridVideoVisible=true;hybridMode(item.type,item.name);if(backButton)backButton.textContent="RETURN TO ORB";if(item.type==="youtube"){const id=source.id||item.key.slice(8);const frame=document.createElement("iframe");frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.src="https://www.youtube.com/embed/"+encodeURIComponent(id)+"?enablejsapi=1&autoplay=1&playsinline=1&origin="+encodeURIComponent(location.origin);if(hybridStage){hybridStage.append(frame);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(frame);ytFrame=frame;novaWatchYouTubeEnd(frame,novaYtGeneration);$("seek").disabled=true;}else{const media=document.createElement(item.type==="video"?"video":"audio");media.controls=item.type==="video";media.autoplay=false;media.src=source.url;media.volume=Number($("volume").value);media.addEventListener("ended",()=>next());media.addEventListener("timeupdate",()=>{if(Number.isFinite(media.duration)&&media.duration>0)$("seek").value=String(100*media.currentTime/media.duration)});if(item.type==="video"&&hybridStage){hybridStage.append(media);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(media);activeMedia=media;$("seek").disabled=false;media.play().catch(()=>{notify("Playback was blocked. Press PLAY to start.");emitMediaState("paused",{title:item.name});});}notify("NOW PLAYING: "+item.name);
 
 
 
@@ -1315,7 +1317,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
- $("stop").onclick=()=>{novaStopYouTubeSync();stopEngines();if(activeMedia){try{activeMedia.currentTime=0}catch(e){}}activeMedia=null;activeType="";youtubePaused=false;hybridReset();activeIndex=-1;notify("STOPPED");emitMediaState('stopped');};
+ $("stop").onclick=()=>{remotePlayGeneration++;novaStopYouTubeSync();stopEngines();if(activeMedia){try{activeMedia.currentTime=0}catch(e){}}activeMedia=null;activeType="";youtubePaused=false;hybridReset();activeIndex=-1;notify("STOPPED");emitMediaState('stopped');};
 
 
 
@@ -1396,7 +1398,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
- $("search").oninput=renderLibrary;$("filter").onchange=renderLibrary;$("refresh").onclick=renderAll;
+ $("search").oninput=renderLibrary;$("filter").onchange=renderLibrary;$("refresh").onclick=async()=>{renderAll();if(!window.NovaSecurity?.isOwner())return;notify("Refreshing NOVA Lab media…");try{await window.NovaRemoteMedia.refresh();notify("Media library refreshed");}catch(e){notify(e.message);}renderAll();};
 
 
 
@@ -1824,6 +1826,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
+    window.addEventListener("nova:library-removed",e=>{const keys=new Set(e.detail);stopEngines();activeIndex=-1;activeMedia=null;activeType="";remotePlayGeneration++;for(const p of playlists)p.items=p.items.filter(x=>!keys.has(x.key));save();renderAll();});
     window.addEventListener("nova:library-updated",()=>{renderLibrary();renderTracks();});
     window.addEventListener("focus",()=>{renderLibrary();renderTracks();});
 
