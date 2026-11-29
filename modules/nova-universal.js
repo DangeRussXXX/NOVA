@@ -1398,7 +1398,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
- $("search").oninput=renderLibrary;$("filter").onchange=renderLibrary;$("refresh").onclick=async()=>{renderAll();if(!window.NovaSecurity?.isOwner())return;notify("Refreshing NOVA Lab media…");try{await window.NovaRemoteMedia.refresh();notify("Media library refreshed");}catch(e){notify(e.message);}renderAll();};
+ $("search").oninput=renderLibrary;$("filter").onchange=renderLibrary;$("refresh").onclick=async()=>{renderAll();notify("Refreshing NOVA Lab media…");try{await window.NovaRemoteMedia.refresh();notify("Media library refreshed");}catch(e){notify(e.message);}renderAll();};
 
 
 
