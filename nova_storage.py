@@ -48,6 +48,19 @@ def execute_storage(task):
         with p.open('rb') as f: data=f.read(LIMIT+1)
         if len(data)>LIMIT: raise ValueError('File exceeds 8 MiB limit')
         return {'data':base64.b64encode(data).decode('ascii'),'modified':int(p.stat().st_mtime*1000)}
+    if op=='delete':
+        import uuid
+        p=resolve_parts(parts)
+        if not p.is_file(): raise ValueError('Only files can be deleted')
+        recovery=ROOT / '.nova-recovery'
+        recovery.mkdir(exist_ok=True)
+        if recovery.is_symlink() or getattr(recovery.lstat(),'st_file_attributes',0)&1024 or not recovery.is_dir(): raise ValueError('Invalid recovery folder')
+        target=recovery / uuid.uuid4().hex
+        target.mkdir()
+        import json
+        (target/'original.json').write_text(json.dumps(parts),encoding='utf-8')
+        p.rename(target/'file')
+        return {'deleted':True}
     if op=='upload':
         parent=resolve_parts(parts[:-1]); name=parts[-1]
         if not isinstance(name,str) or not name or name in ('.','..') or any(c in name for c in '/\\:\x00') or name.endswith((' ','.')) or reserved_filename(name): raise ValueError('Invalid filename')

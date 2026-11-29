@@ -316,7 +316,7 @@ def storage_browse():
     parts=data.get('parts') if isinstance(data,dict) else None
     if not isinstance(parts,list) or not 1<=len(parts)<=20 or any(not isinstance(x,str) or len(x)>255 for x in parts): return jsonify(error='Invalid folder'),400
     op=data.get('op','browse')
-    if op not in ('browse','read','upload'): return jsonify(error='Invalid operation'),400
+    if op not in ('browse','read','upload','delete'): return jsonify(error='Invalid operation'),400
     encoded=data.get('data','') if op=='upload' else ''
     if not isinstance(encoded,str) or len(encoded)>11184812: return jsonify(error='File exceeds 8 MiB limit'),413
     with queue_lock:

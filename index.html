@@ -5079,11 +5079,11 @@ window.novaBrowseStorage=function(folder){
         const actions=doc.createElement('div');actions.className='nova-pdf-actions';actions.style.padding='10px 0';
         const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.className='close';link.textContent='VIEW PDF IN NEW TAB';actions.append(link);
         const save=doc.createElement('a');save.href=url;save.download=row.name;save.className='close';save.textContent='SAVE PDF';save.style.marginLeft='8px';actions.append(save);
-        line.append(actions);status.textContent='PDF ready — select VIEW PDF IN NEW TAB';return;
+        const preview=doc.createElement('iframe');preview.src=url;preview.title=row.name;preview.style.width='100%';preview.style.height='65vh';actions.append(preview);line.append(actions);status.textContent='PDF ready — use new tab if preview fails';return;
       }
       else{const url=w.URL.createObjectURL(file);urls.push(url);if(mode==='download'||type==='application/octet-stream'){const a=doc.createElement('a');a.href=url;a.download=row.name;line.append(a);a.click();a.remove();}else{const el=doc.createElement(type.startsWith('image/')?'img':type.startsWith('video/')?'video':type.startsWith('audio/')?'audio':'iframe');el.src=url;el.style.maxWidth='100%';if(el.tagName==='IFRAME'){el.style.width='100%';el.style.height='65vh';if(type!=='application/pdf')el.setAttribute('sandbox','');}if(['AUDIO','VIDEO'].includes(el.tagName))el.controls=true;line.append(el);if(type==='application/pdf'){const link=doc.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open PDF in new tab';link.style.display='block';line.append(link);}}}
       status.textContent='Ready: '+row.name;});
-    button(line,'OPEN',()=>retrieve(type.startsWith('audio/')&&folder==='Music'?'music':'open'));button(line,'DOWNLOAD',()=>retrieve('download'));if(folder==='Music'&&type.startsWith('audio/'))button(line,'ADD / PLAY',()=>retrieve('music'));
+    button(line,'OPEN',()=>retrieve(type.startsWith('audio/')&&folder==='Music'?'music':'open'));button(line,'DOWNLOAD',()=>retrieve('download'));button(line,'DELETE',async()=>{if(busy||!window.confirm('Move '+row.name+' to NOVA recovery storage?'))return;let ok=false;await run(async()=>{status.textContent='Deleting '+row.name+'…';await job([...parts,row.name],'delete');ok=true;});if(ok)load(parts);});if(folder==='Music'&&type.startsWith('audio/'))button(line,'ADD / PLAY',()=>retrieve('music'));
    }
   });
  }load([folder]);
