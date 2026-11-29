@@ -901,7 +901,7 @@ function initializePermanentMedia(){
 
 
 
-const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STOPPED")el.dataset.novaStatus=s;}};
+const notify=s=>{let status=$("novaMediaActionStatus");if(!status){status=d.createElement("div");status.id="novaMediaActionStatus";status.setAttribute("role","status");$("library").before(status);}status.textContent=s;};
 
 
 
@@ -949,7 +949,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
- function renderLibrary(){const box=$("library");const scroll=box.scrollTop;box.replaceChildren();const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;sourceItems().filter(x=>(filter==="all"||x.type===filter)&&x.name.toLowerCase().includes(q)).forEach(item=>{const row=d.createElement("div");row.className="entry";const name=d.createElement("span");name.className="name";name.textContent=item.name;const tag=d.createElement("small");tag.textContent=item.type.toUpperCase();name.append(tag);const add=d.createElement("button");add.textContent="+ ADD";add.onclick=()=>{const p=selected();if(!p)return;if(p.items.some(x=>x.key===item.key)){notify("Already in this playlist.");return;}p.items.push(makeItem(item));save();renderAll();};row.append(name,add);box.append(row);});box.scrollTop=scroll;}
+ function renderLibrary(){const box=$("library");const scroll=box.scrollTop;box.replaceChildren();const q=$("search").value.trim().toLowerCase(),filter=$("filter").value;sourceItems().filter(x=>(filter==="all"||x.type===filter)&&(x.parts?.join(" / ")||x.name).toLowerCase().includes(q)).forEach(item=>{const row=d.createElement("div");row.className="entry";const name=d.createElement("span");name.className="name";name.textContent=item.name;const tag=d.createElement("small");tag.textContent=item.type.toUpperCase();name.append(tag);const add=d.createElement("button");add.textContent="+ ADD";add.onclick=()=>{const p=selected();if(!p)return;if(p.items.some(x=>x.key===item.key)){notify("Already in this playlist.");return;}p.items.push(makeItem(item));save();renderAll();};const play=d.createElement("button");play.type="button";play.textContent="▶ PLAY";play.onclick=()=>{const p=selected();if(!p)return;let i=p.items.findIndex(x=>x.key===item.key);if(i<0){p.items.push(makeItem(item));i=p.items.length-1;save();renderAll();}playAt(i);};row.append(name,play,add);box.append(row);});box.scrollTop=scroll;}
 
 
 
@@ -1041,8 +1041,8 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
    }).catch(error=>console.warn("NOVA YouTube autoplay listener unavailable:",error));
  }
 
- let remotePlayGeneration=0,remoteObjectUrl=null;
- async function playAt(i){const generation=++remotePlayGeneration;const p=selected(),item=p?.items[i];if(!item)return;const source=resolve(item);if(!source){notify("Media file unavailable. Restore or re-add the file.");renderTracks();return;}if(source.remote){notify("Retrieving "+item.name+" from NOVA Lab…");try{source.url=await window.NovaRemoteMedia.load(source);}catch(e){notify(e.message);return;}if(generation!==remotePlayGeneration||selected()!==p||p.items[i]!==item){URL.revokeObjectURL(source.url);return;}}novaYtGeneration++;novaYtEndHandled=false;novaStopYouTubeSync();novaYtPlayer=null;stopEngines();if(remoteObjectUrl)URL.revokeObjectURL(remoteObjectUrl);remoteObjectUrl=source.remote?source.url:null;youtubePaused=false;activeIndex=i;activeType=item.type;let stage=$("novaNativeAudioStage");if(!stage){stage=document.createElement("div");stage.id="novaNativeAudioStage";stage.hidden=true;host.append(stage);}stage.replaceChildren();if(hybridStage)hybridStage.replaceChildren();activeMedia=null;ytFrame=null;hybridVideoVisible=true;hybridMode(item.type,item.name);if(backButton)backButton.textContent="RETURN TO ORB";if(item.type==="youtube"){const id=source.id||item.key.slice(8);const frame=document.createElement("iframe");frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.src="https://www.youtube.com/embed/"+encodeURIComponent(id)+"?enablejsapi=1&autoplay=1&playsinline=1&origin="+encodeURIComponent(location.origin);if(hybridStage){hybridStage.append(frame);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(frame);ytFrame=frame;novaWatchYouTubeEnd(frame,novaYtGeneration);$("seek").disabled=true;}else{const media=document.createElement(item.type==="video"?"video":"audio");media.controls=item.type==="video";media.autoplay=false;media.src=source.url;media.volume=Number($("volume").value);media.addEventListener("ended",()=>next());media.addEventListener("timeupdate",()=>{if(Number.isFinite(media.duration)&&media.duration>0)$("seek").value=String(100*media.currentTime/media.duration)});if(item.type==="video"&&hybridStage){hybridStage.append(media);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(media);activeMedia=media;$("seek").disabled=false;media.play().catch(()=>{notify("Playback was blocked. Press PLAY to start.");emitMediaState("paused",{title:item.name});});}notify("NOW PLAYING: "+item.name);
+ let remotePlayGeneration=0,remoteObjectUrl=null,remoteLoading=false;
+ async function playAt(i){const generation=++remotePlayGeneration;remoteLoading=false;const p=selected(),item=p?.items[i];if(!item)return;const source=resolve(item);if(!source){notify("Media file unavailable. Restore or re-add the file.");renderTracks();return;}if(source.remote){remoteLoading=true;notify("Retrieving "+item.name+" from NOVA Lab…");try{source.url=await window.NovaRemoteMedia.load(source);}catch(e){if(generation===remotePlayGeneration){remoteLoading=false;notify(e.message);}return;}if(generation===remotePlayGeneration)remoteLoading=false;if(generation!==remotePlayGeneration||selected()!==p||p.items[i]!==item){URL.revokeObjectURL(source.url);return;}}novaYtGeneration++;novaYtEndHandled=false;novaStopYouTubeSync();novaYtPlayer=null;stopEngines();if(remoteObjectUrl)URL.revokeObjectURL(remoteObjectUrl);remoteObjectUrl=source.remote?source.url:null;youtubePaused=false;activeIndex=i;activeType=item.type;let stage=$("novaNativeAudioStage");if(!stage){stage=document.createElement("div");stage.id="novaNativeAudioStage";stage.hidden=true;host.append(stage);}stage.replaceChildren();if(hybridStage)hybridStage.replaceChildren();activeMedia=null;ytFrame=null;hybridVideoVisible=true;hybridMode(item.type,item.name);if(backButton)backButton.textContent="RETURN TO ORB";if(item.type==="youtube"){const id=source.id||item.key.slice(8);const frame=document.createElement("iframe");frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.src="https://www.youtube.com/embed/"+encodeURIComponent(id)+"?enablejsapi=1&autoplay=1&playsinline=1&origin="+encodeURIComponent(location.origin);if(hybridStage){hybridStage.append(frame);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(frame);ytFrame=frame;novaWatchYouTubeEnd(frame,novaYtGeneration);$("seek").disabled=true;}else{const media=document.createElement(item.type==="video"?"video":"audio");media.controls=item.type==="video";media.autoplay=false;media.src=source.url;media.volume=Number($("volume").value);media.addEventListener("ended",()=>next());media.addEventListener("timeupdate",()=>{if(Number.isFinite(media.duration)&&media.duration>0)$("seek").value=String(100*media.currentTime/media.duration)});if(item.type==="video"&&hybridStage){hybridStage.append(media);stage.textContent="VIDEO PLAYING ON NOVA DASHBOARD";}else stage.append(media);activeMedia=media;$("seek").disabled=false;media.addEventListener("playing",()=>notify("NOW PLAYING: "+item.name));media.addEventListener("error",()=>notify("Playback error: "+(media.error?.message||"Unable to decode media")));media.play().catch(e=>{notify("Playback: "+e.message+" — press PLAY to retry.");emitMediaState("paused",{title:item.name});});}if(item.type==="youtube")notify("NOW PLAYING: "+item.name);
 
 
 
@@ -1193,6 +1193,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
  $("toggle").onclick=()=>{
+ if(remoteLoading){notify("Retrieving song from NOVA Lab — please wait.");return;}
 
 
 
@@ -1317,7 +1318,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
 
 
- $("stop").onclick=()=>{remotePlayGeneration++;novaStopYouTubeSync();stopEngines();if(activeMedia){try{activeMedia.currentTime=0}catch(e){}}activeMedia=null;activeType="";youtubePaused=false;hybridReset();activeIndex=-1;notify("STOPPED");emitMediaState('stopped');};
+ $("stop").onclick=()=>{remotePlayGeneration++;remoteLoading=false;novaStopYouTubeSync();stopEngines();if(activeMedia){try{activeMedia.currentTime=0}catch(e){}}activeMedia=null;activeType="";youtubePaused=false;hybridReset();activeIndex=-1;notify("STOPPED");emitMediaState('stopped');};
 
 
 
@@ -1828,6 +1829,7 @@ const notify=s=>{if(!/^NOW PLAYING:/i.test(s)){const el=$("now");if(el&&s!=="STO
 
     window.addEventListener("nova:library-removed",e=>{const keys=new Set(e.detail);stopEngines();activeIndex=-1;activeMedia=null;activeType="";remotePlayGeneration++;for(const p of playlists)p.items=p.items.filter(x=>!keys.has(x.key));save();renderAll();});
     window.addEventListener("nova:library-updated",()=>{renderLibrary();renderTracks();});
+    window.novaRenderRemoteLibrary=()=>{renderLibrary();renderTracks();};
     window.addEventListener("focus",()=>{renderLibrary();renderTracks();});
 
 
