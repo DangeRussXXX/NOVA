@@ -110,11 +110,13 @@ def clean_serial_line(raw):
 
 
 def main():
-    from nova_storage import browse
+    from nova_storage import execute_storage
     storage_report = {}
     storage_seen = None
     def run_storage(task):
-        try: result={'rows':browse(task['parts'])}
+        try: result=execute_storage(task)
+        except ValueError as exc: result={'error':str(exc)}
+        except FileExistsError: result={'error':'File already exists; upload refused'}
         except Exception: result={'error':'Folder unavailable or access denied'}
         storage_report.update(id=task['id'],result=result)
 
@@ -268,7 +270,7 @@ def main():
                         heartbeat = session.post(
                             HEARTBEAT_URL,
                             json={"serial_open": ser.is_open, "port": SERIAL_PORT, "error": last_error, "repository_status": repo_snapshot.get("data"), "system_health": health_snapshot.get("data"), "maintenance_ready": execute is not None, "maintenance_report": dict(maintenance_report), "storage_report": dict(storage_report)},
-                            timeout=5,
+                            timeout=30,
                         )
                         heartbeat.raise_for_status()
                         storage_task=heartbeat.json().get('storage_job')

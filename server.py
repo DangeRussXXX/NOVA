@@ -308,23 +308,30 @@ def maintenance_request():
 
 storage_job = None
 @app.post('/storage/browse')
+@app.post('/storage/transfer')
 @require(google_owner)
 def storage_browse():
     global storage_job
     data=request.get_json(silent=True) or {}
     parts=data.get('parts') if isinstance(data,dict) else None
     if not isinstance(parts,list) or not 1<=len(parts)<=20 or any(not isinstance(x,str) or len(x)>255 for x in parts): return jsonify(error='Invalid folder'),400
+    op=data.get('op','browse')
+    if op not in ('browse','read','upload'): return jsonify(error='Invalid operation'),400
+    encoded=data.get('data','') if op=='upload' else ''
+    if not isinstance(encoded,str) or len(encoded)>11184812: return jsonify(error='File exceeds 8 MiB limit'),413
     with queue_lock:
         now=time.time()
         if storage_job and storage_job['result'] is None and now<storage_job['expires']: return jsonify(error='Storage busy'),409
-        storage_job=dict(id=uuid.uuid4().hex,parts=parts,expires=now+60,result=None)
+        storage_job=dict(id=uuid.uuid4().hex,parts=parts,op=op,data=encoded,expires=now+120,result=None)
         return jsonify(id=storage_job['id'])
 @app.get('/storage/result/<job_id>')
 @require(google_owner)
 def storage_result(job_id):
     with queue_lock:
         if not storage_job or storage_job['id']!=job_id or time.time()>storage_job['expires']: return jsonify(error='Request expired'),404
-        return jsonify(result=storage_job['result'])
+        response=jsonify(result=storage_job['result'])
+        response.headers['Cache-Control']='no-store'
+        return response
 
 @app.post("/relay/heartbeat")
 @require(relay_auth)
