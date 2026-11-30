@@ -221,7 +221,7 @@ function onPanelClick(event){const b=event.target.closest('button.novaGroupButto
  const [key,title]=spec;const selector='.novaFloatPanel[data-nova-panel="'+key+'"]';
  const node=originalQuery(selector)||document.querySelector(selector);if(!node)return;
  document.body.dataset.novaTheme=key==='library'?'media':'nova';
- event.preventDefault();event.stopImmediatePropagation();const rec=makeWindow(key,title);if(rec){move(rec,node);b.setAttribute('aria-pressed','true');}
+ event.preventDefault();event.stopImmediatePropagation();const rec=makeWindow(key,title);if(rec){move(rec,node);b.setAttribute('aria-pressed','true');if(key==='library'){window.novaRenderRemoteLibrary?.();window.NovaRemoteMedia?.refresh().catch(e=>console.warn('Media discovery:',e)).finally(()=>window.novaRenderRemoteLibrary?.());}}
 }
 document.addEventListener('click',onHardwareClick,true);
 document.addEventListener('click',onPanelClick,true);

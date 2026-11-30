@@ -307,6 +307,15 @@ def maintenance_request():
         return jsonify(id=maintenance["id"])
 
 storage_job = None
+storage_results = {}
+
+def prune_storage_results(now):
+    for key in list(storage_results):
+        if storage_results[key][0] <= now:
+            del storage_results[key]
+    while len(storage_results) > 8:
+        del storage_results[next(iter(storage_results))]
+
 @app.post('/storage/browse')
 @app.post('/storage/transfer')
 @require(google_owner)
@@ -322,14 +331,22 @@ def storage_browse():
     with queue_lock:
         now=time.time()
         if storage_job and storage_job['result'] is None and now<storage_job['expires']: return jsonify(error='Storage busy'),409
+        prune_storage_results(now)
         storage_job=dict(id=uuid.uuid4().hex,parts=parts,op=op,data=encoded,expires=now+120,result=None)
         return jsonify(id=storage_job['id'])
 @app.get('/storage/result/<job_id>')
 @require(google_owner)
 def storage_result(job_id):
     with queue_lock:
-        if not storage_job or storage_job['id']!=job_id or time.time()>storage_job['expires']: return jsonify(error='Request expired'),404
-        response=jsonify(result=storage_job['result'])
+        now=time.time()
+        prune_storage_results(now)
+        if job_id in storage_results:
+            result=storage_results[job_id][1]
+        elif storage_job and storage_job['id']==job_id and now<storage_job['expires']:
+            result=storage_job['result']
+        else:
+            return jsonify(error='Request expired'),404
+        response=jsonify(result=result)
         response.headers['Cache-Control']='no-store'
         return response
 
@@ -365,7 +382,10 @@ def relay_heartbeat():
         report=payload.get('storage_report')
         if storage_job and time.time()<storage_job['expires'] and isinstance(report,dict) and report.get('id')==storage_job['id'] and storage_job['result'] is None:
             result=report.get('result')
-            if isinstance(result,dict): storage_job['result']=result
+            if isinstance(result,dict):
+                storage_job['result']=result
+                storage_results[storage_job['id']]=(time.time()+180,result)
+                prune_storage_results(time.time())
         storage_task=dict(storage_job) if storage_job and storage_job['result'] is None and time.time()<storage_job['expires'] else None
         relay_health["maintenance_ready"] = payload.get("maintenance_ready") is True
         report = payload.get("maintenance_report")
