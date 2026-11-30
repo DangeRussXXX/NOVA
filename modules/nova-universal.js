@@ -70,7 +70,7 @@ if(!playlists.length)playlists=[{id:"favorites",name:"Favorites",items:[]},{id:"
 
 
 
-function save(){try{localStorage.setItem(KEY,JSON.stringify(playlists));}catch(e){console.warn("NOVA playlist save failed",e);}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(playlists.filter(p=>p.id!=="nova-voice-music")));}catch(e){console.warn("NOVA playlist save failed",e);}}
 
 
 
@@ -1830,6 +1830,38 @@ const notify=s=>{let status=$("novaMediaActionStatus");if(!status){status=d.crea
     window.addEventListener("nova:library-removed",e=>{const keys=new Set(e.detail);stopEngines();activeIndex=-1;activeMedia=null;activeType="";remotePlayGeneration++;for(const p of playlists)p.items=p.items.filter(x=>!keys.has(x.key));save();renderAll();});
     window.addEventListener("nova:library-updated",()=>{renderLibrary();renderTracks();});
     window.novaRenderRemoteLibrary=()=>{renderLibrary();renderTracks();};
+    // Voice uses the same player and library as the existing PLAY button.
+    window.novaRemoteMusicVoice = function(command){
+      const text=String(command).trim().toLowerCase();
+      const start=/^(?:play music|start music|play my music|resume music|resume the music|shuffle music)$/.test(text);
+      const query=text.match(/^play (?:song |artist |music by )?(.+)$/);
+      const tracks=()=>sourceItems().filter(x=>x.type==='music'&&x.remote);
+      const normalize=x=>String(x||'').toLowerCase().replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]+/g,' ').trim();
+      const matches=(x,q)=>normalize(x.parts?.join(' ')||x.name).includes(normalize(q));
+      const say=x=>{notify(x);if(typeof speak==='function')speak(x);};
+      const remoteActive=activeType==='music'&&!!selected()?.items[activeIndex]?.key.startsWith('remote:');
+      if(remoteActive||remoteLoading){
+        if(/^(?:stop music|stop everything|stop)$/.test(text)){ $('stop').onclick();return text==='stop music'; }
+        if(/^(?:pause music|pause the music)$/.test(text)){if(remoteLoading){$('stop').onclick();}else activeMedia?.pause();return true;}
+        if(/^(?:next song|next track|next music|previous song|previous track|previous music|last song)$/.test(text)){advancePlaylist(/^(previous|last)/.test(text)?-1:1);return true;}
+        if(/^(?:what is playing|what's playing|what song is playing|now playing)$/.test(text)){say('Now playing '+(selected()?.items[activeIndex]?.name||'music'));return true;}
+        if(start&&text!=='shuffle music'){if(!remoteLoading&&activeMedia?.paused)activeMedia.play().catch(e=>say(e.message));return true;}
+      }
+      if(!window.NovaSecurity?.isOwner())return false;
+      if(!start&&(!query||!tracks().some(x=>matches(x,query[1]))))return false;
+      if(start&&text!=='shuffle music'&&typeof musicLibrary!=='undefined'&&musicLibrary.length&&!tracks().length)return false;
+      (async()=>{
+        if(!tracks().length){say('Looking for music on NOVA Lab.');try{await window.NovaRemoteMedia.refresh();}catch(e){if(!tracks().length){say('Music discovery failed: '+e.message);return;}}}
+        let list=tracks();if(!start)list=list.filter(x=>matches(x,query[1]));
+        if(!list.length){say('No matching music found on NOVA Lab.');return;}
+        if(text==='shuffle music'){list=list.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}}
+        // Use a session-only queue so voice does not modify saved playlists.
+        const id='nova-voice-music';let p=playlists.find(x=>x.id===id);
+        if(!p){p={id,name:'Voice Music',items:[]};playlists.push(p);}
+        p.items=list.map(makeItem);currentId=id;activeIndex=-1;renderAll();await playAt(0);
+      })().catch(e=>say('Music: '+e.message));return true;
+    };
+
     window.addEventListener("focus",()=>{renderLibrary();renderTracks();});
 
 
